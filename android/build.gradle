@@ -15,7 +15,37 @@ buildscript {
         classpath("com.android.tools.build:gradle")
         classpath("com.facebook.react:react-native-gradle-plugin")
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin")
+        classpath("com.google.gms:google-services:4.4.2")
     }
 }
 
 apply plugin: "com.facebook.react.rootproject"
+
+allprojects {
+    tasks.withType(JavaCompile).configureEach {
+        options.fork = false
+    }
+}
+
+subprojects { subproject ->
+    def configureAndroidNative = {
+        if (subproject.plugins.hasPlugin("com.android.application") || subproject.plugins.hasPlugin("com.android.library")) {
+            subproject.android {
+                defaultConfig {
+                    externalNativeBuild {
+                        cmake {
+                            arguments "-DCMAKE_BUILD_PARALLEL_LEVEL=2"
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (subproject.state.executed) {
+        configureAndroidNative()
+    } else {
+        subproject.plugins.withId("com.android.application") { configureAndroidNative() }
+        subproject.plugins.withId("com.android.library") { configureAndroidNative() }
+    }
+}

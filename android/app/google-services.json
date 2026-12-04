@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "527695029271",
+    "project_id": "smart-timeapp",
+    "storage_bucket": "smart-timeapp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:527695029271:android:004edbc767fce7db772852",
+        "android_client_info": {
+          "package_name": "com.smarttimeapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAbKVc9Pn7037zx1HrPwYgRSolZX4GUsYs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
