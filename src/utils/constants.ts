@@ -37,6 +37,5 @@ export const COLORS = {
 export const API_CONFIG = {
   // Use 10.0.2.2 for default Android emulator connecting to host localhost:8000
   // For physical devices or iOS, change to your machine's LAN IP (e.g. http://192.168.1.x:8000)
-  DEFAULT_BASE_URL: 'http://192.168.31.8:8000',
-  TIMEOUT: 15000,
+  DEFAULT_BASE_URL: 'http://192.168.31.9:8000',
 };
