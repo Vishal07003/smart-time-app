@@ -20,6 +20,7 @@ import { WeeklyTimetableScreen } from '../screens/student/WeeklyTimetableScreen'
 import { ProfileScreen } from '../screens/student/ProfileScreen';
 import { NotificationsScreen } from '../screens/student/NotificationsScreen';
 import { TimetableSlotDetailScreen } from '../screens/student/TimetableSlotDetailScreen';
+import { ExamsResultsScreen } from '../screens/student/ExamsResultsScreen';
 import { TimetableSlotInfo } from '../types';
 import { COLORS } from '../utils/constants';
 
@@ -27,6 +28,7 @@ type StudentTab =
   | 'DASHBOARD'
   | 'TODAY'
   | 'WEEKLY'
+  | 'EXAMS'
   | 'PROFILE'
   | 'NOTIFICATIONS'
   | 'SLOT_DETAIL';
@@ -229,6 +231,7 @@ export const AppNavigator: React.FC = () => {
         {currentTab === 'WEEKLY' && (
           <WeeklyTimetableScreen onSelectSlot={handleSelectSlot} />
         )}
+        {currentTab === 'EXAMS' && <ExamsResultsScreen />}
         {currentTab === 'PROFILE' && <ProfileScreen />}
         {currentTab === 'NOTIFICATIONS' && (
           <NotificationsScreen onBack={handleBackFromNotifications} />
@@ -277,6 +280,18 @@ export const AppNavigator: React.FC = () => {
           </Text>
           <Text style={[styles.navLabel, currentTab === 'WEEKLY' && styles.activeNavLabel]}>
             Weekly
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.navItem}
+          onPress={() => setCurrentTab('EXAMS')}
+        >
+          <Text style={[styles.navIcon, currentTab === 'EXAMS' && styles.activeNavIcon]}>
+            🎓
+          </Text>
+          <Text style={[styles.navLabel, currentTab === 'EXAMS' && styles.activeNavLabel]}>
+            Exams
           </Text>
         </TouchableOpacity>
 
