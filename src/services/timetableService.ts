@@ -1,5 +1,12 @@
-import { apiClient } from '../api/client';
-import { StudentDashboardData, TimetableSlotInfo } from '../types';
+import { apiClient, ApiError, getBaseUrl } from '../api/client';
+import { storage } from '../storage';
+import {
+  ExaminationInfo,
+  ExamScheduleInfo,
+  PublishedExamResult,
+  StudentDashboardData,
+  TimetableSlotInfo,
+} from '../types';
 
 export const timetableService = {
   /**
@@ -137,6 +144,124 @@ export const timetableService = {
         registration_token: token,
       }),
     });
+  },
+
+  async getExaminations(): Promise<ExaminationInfo[]> {
+    const res = await apiClient<any>('/api/v1/examinations/', {
+      method: 'GET',
+      requiresAuth: true,
+    });
+    return Array.isArray(res) ? res : res?.results || [];
+  },
+
+  async getExamSchedules(examinationId: string): Promise<ExamScheduleInfo[]> {
+    const res = await apiClient<any>(
+      `/api/v1/exam-schedules/?examination=${encodeURIComponent(examinationId)}`,
+      {
+        method: 'GET',
+        requiresAuth: true,
+      }
+    );
+    return Array.isArray(res) ? res : res?.results || [];
+  },
+
+  async getPublishedResults(): Promise<PublishedExamResult[]> {
+    const res = await apiClient<{ results: PublishedExamResult[] }>(
+      '/api/v1/student/results/',
+      {
+        method: 'GET',
+        requiresAuth: true,
+      }
+    );
+    return res?.results || [];
+  },
+
+  async getMarksheetPdfUrl(examinationId: string): Promise<string> {
+    const baseUrl = await getBaseUrl();
+    return `${baseUrl}/api/v1/student/marksheets/${encodeURIComponent(examinationId)}/pdf/`;
+  },
+
+  async downloadMarksheetPdf(
+    examinationId: string,
+    isRetry: boolean = false
+  ): Promise<{ sizeBytes: number; contentType: string; filename: string; filePath?: string }> {
+    const cleanId = typeof examinationId === 'string' ? examinationId.trim() : '';
+    if (!cleanId) {
+      throw new ApiError(400, 'Invalid examination ID.');
+    }
+
+    const baseUrl = await getBaseUrl();
+    const url = `${baseUrl}/api/v1/student/marksheets/${encodeURIComponent(cleanId)}/pdf/`;
+    const accessToken = await storage.getAccessToken();
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/pdf',
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+    });
+
+    if (response.status === 401 && !isRetry) {
+      const refreshToken = await storage.getRefreshToken();
+      if (refreshToken) {
+        const refreshRes = await fetch(`${baseUrl}/api/v1/auth/refresh/`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ refresh: refreshToken }),
+        });
+        if (refreshRes.ok) {
+          const refreshData = await refreshRes.json();
+          if (refreshData?.access) {
+            await storage.setAccessToken(refreshData.access);
+            if (refreshData.refresh) {
+              await storage.setRefreshToken(refreshData.refresh);
+            }
+            return this.downloadMarksheetPdf(cleanId, true);
+          }
+        }
+      }
+      throw new ApiError(401, 'Session expired. Please log in again.');
+    }
+
+    if (!response.ok) {
+      throw new ApiError(response.status, 'Unable to download marksheet PDF.');
+    }
+
+    const contentType = response.headers.get('content-type') || 'application/pdf';
+    const buf = await response.arrayBuffer();
+    const filename = `marksheet_${cleanId.slice(0, 8)}.pdf`;
+    let filePath: string | undefined;
+
+    try {
+      const ReactNativeBlobUtil = require('react-native-blob-util').default;
+      if (ReactNativeBlobUtil?.fs?.dirs?.DocumentDir && ReactNativeBlobUtil?.fs?.writeFile) {
+        const bytes = new Uint8Array(buf);
+        let binary = '';
+        for (let i = 0; i < bytes.byteLength; i += 1) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        const btoaFn = (globalThis as any)?.btoa;
+        const BufferCls = (globalThis as any)?.Buffer;
+        const base64Data =
+          typeof btoaFn === 'function'
+            ? btoaFn(binary)
+            : typeof BufferCls?.from === 'function'
+              ? BufferCls.from(bytes).toString('base64')
+              : '';
+        filePath = `${ReactNativeBlobUtil.fs.dirs.DocumentDir}/${filename}`;
+        await ReactNativeBlobUtil.fs.writeFile(filePath, base64Data, 'base64');
+      }
+    } catch {
+      // Fallback: if native FS is unavailable in test/non-native env, still return metadata.
+    }
+
+    return {
+      sizeBytes: buf.byteLength,
+      contentType,
+      filename,
+      filePath,
+    };
   },
 };
 
