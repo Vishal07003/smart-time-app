@@ -195,3 +195,57 @@ export interface StudentDashboardData {
   };
   recent_changes: ChangeLogItem[];
 }
+
+export interface ExaminationInfo {
+  id: string;
+  name: string;
+  exam_type: string;
+  semester: string;
+  semester_number: number;
+  program_code: string;
+  academic_year: string;
+  start_date: string;
+  end_date: string;
+  status: string;
+}
+
+export interface ExamScheduleInfo {
+  id: string;
+  examination: string;
+  examination_name: string;
+  subject: string;
+  subject_code: string;
+  subject_name: string;
+  exam_date: string;
+  start_time: string;
+  end_time: string;
+  classroom_name?: string | null;
+  laboratory_name?: string | null;
+  max_marks: number;
+  passing_marks: number;
+}
+
+export interface SubjectMarkResult {
+  mark_id: string;
+  subject_code: string;
+  subject_name: string;
+  marks_obtained: number;
+  max_marks: number;
+  passing_marks: number;
+  is_absent: boolean;
+  grade: string;
+  is_pass: boolean;
+}
+
+export interface PublishedExamResult {
+  examination_id: string;
+  examination_name: string;
+  exam_type: string;
+  semester_number: number;
+  academic_year: string;
+  subjects: SubjectMarkResult[];
+  total_obtained: number;
+  total_max: number;
+  percentage: number;
+  result_status: 'PASS' | 'FAIL' | string;
+}
