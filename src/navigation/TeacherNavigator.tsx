@@ -1,0 +1,124 @@
+import React, { useEffect, useState } from 'react';
+import { BackHandler, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Calendar, LayoutDashboard, User } from 'lucide-react-native';
+import { TeacherDashboardScreen } from '../screens/teacher/TeacherDashboardScreen';
+import { TeacherTimetableScreen } from '../screens/teacher/TeacherTimetableScreen';
+import { TeacherProfileScreen } from '../screens/teacher/TeacherProfileScreen';
+import { TeacherLeaveScreen } from '../screens/teacher/TeacherLeaveScreen';
+import { TeacherAssignmentsScreen } from '../screens/teacher/TeacherAssignmentsScreen';
+import { NotificationsScreen } from '../screens/student/NotificationsScreen';
+import { COLORS, SPACING } from '../utils/constants';
+
+type TeacherTab = 'DASHBOARD' | 'TIMETABLE' | 'PROFILE';
+type TeacherSubScreen = 'NONE' | 'NOTIFICATIONS' | 'LEAVES' | 'ASSIGNMENTS';
+
+export const TeacherNavigator: React.FC = () => {
+  const insets = useSafeAreaInsets();
+  const [tab, setTab] = useState<TeacherTab>('DASHBOARD');
+  const [subScreen, setSubScreen] = useState<TeacherSubScreen>('NONE');
+
+  useEffect(() => {
+    if (subScreen === 'NONE') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSubScreen('NONE');
+      return true;
+    });
+    return () => sub.remove();
+  }, [subScreen]);
+
+  if (subScreen !== 'NONE') {
+    return (
+      <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+        <StatusBar barStyle="dark-content" />
+        {subScreen === 'NOTIFICATIONS' ? (
+          <NotificationsScreen onBack={() => setSubScreen('NONE')} />
+        ) : subScreen === 'LEAVES' ? (
+          <TeacherLeaveScreen onBack={() => setSubScreen('NONE')} />
+        ) : (
+          <TeacherAssignmentsScreen onBack={() => setSubScreen('NONE')} />
+        )}
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      <StatusBar barStyle="dark-content" />
+      <View style={styles.body}>
+        {tab === 'DASHBOARD' ? (
+          <TeacherDashboardScreen
+            onOpenProfile={() => setTab('PROFILE')}
+            onOpenNotifications={() => setSubScreen('NOTIFICATIONS')}
+          />
+        ) : tab === 'TIMETABLE' ? (
+          <TeacherTimetableScreen />
+        ) : (
+          <TeacherProfileScreen
+            onOpenLeaves={() => setSubScreen('LEAVES')}
+            onOpenAssignments={() => setSubScreen('ASSIGNMENTS')}
+          />
+        )}
+      </View>
+
+      <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+        <TouchableOpacity
+          style={styles.navItem}
+          onPress={() => setTab('DASHBOARD')}
+          activeOpacity={0.75}
+        >
+          <LayoutDashboard
+            size={20}
+            color={tab === 'DASHBOARD' ? COLORS.primary : COLORS.textMuted}
+          />
+          <Text style={[styles.navLabel, tab === 'DASHBOARD' && styles.activeNavLabel]}>
+            Dashboard
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.navItem}
+          onPress={() => setTab('TIMETABLE')}
+          activeOpacity={0.75}
+        >
+          <Calendar
+            size={20}
+            color={tab === 'TIMETABLE' ? COLORS.primary : COLORS.textMuted}
+          />
+          <Text style={[styles.navLabel, tab === 'TIMETABLE' && styles.activeNavLabel]}>
+            Timetable
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.navItem}
+          onPress={() => setTab('PROFILE')}
+          activeOpacity={0.75}
+        >
+          <User
+            size={20}
+            color={tab === 'PROFILE' ? COLORS.primary : COLORS.textMuted}
+          />
+          <Text style={[styles.navLabel, tab === 'PROFILE' && styles.activeNavLabel]}>
+            Profile
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: COLORS.background },
+  body: { flex: 1 },
+  bottomBar: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.cardBg,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.cardBorder,
+    paddingTop: 10,
+  },
+  navItem: { flex: 1, alignItems: 'center', paddingVertical: 4, gap: 4 },
+  navLabel: { fontSize: 12, fontWeight: '600', color: COLORS.textMuted },
+  activeNavLabel: { color: COLORS.primary },
+});
