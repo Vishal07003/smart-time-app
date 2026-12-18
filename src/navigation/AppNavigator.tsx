@@ -12,6 +12,7 @@ import { useAuth } from '../services/AuthContext';
 import { FCMNotificationPayload, notificationService } from '../services/notificationService';
 import { timetableService } from '../services/timetableService';
 import { AuthNavigator } from './AuthNavigator';
+import { TeacherNavigator } from './TeacherNavigator';
 
 import { CompleteProfileScreen } from '../screens/auth/CompleteProfileScreen';
 import { DashboardScreen } from '../screens/student/DashboardScreen';
@@ -34,7 +35,7 @@ type StudentTab =
   | 'SLOT_DETAIL';
 
 export const AppNavigator: React.FC = () => {
-  const { isAuthenticated, isProfileCompleted, isLoading, isInitializingAuth } = useAuth();
+  const { isAuthenticated, isProfileCompleted, isLoading, isInitializingAuth, user, logout } = useAuth();
   const [currentTab, setCurrentTab] = useState<StudentTab>('DASHBOARD');
   const [previousTab, setPreviousTab] = useState<StudentTab>('DASHBOARD');
   const [selectedSlot, setSelectedSlot] = useState<TimetableSlotInfo | null>(null);
@@ -198,6 +199,31 @@ export const AppNavigator: React.FC = () => {
 
   if (!isAuthenticated) {
     return <AuthNavigator />;
+  }
+
+  const userRole = (user?.role || '').toUpperCase();
+
+  if (userRole === 'TEACHER') {
+    return <TeacherNavigator />;
+  }
+
+  if (userRole !== 'STUDENT') {
+    return (
+      <View style={[styles.mainContainer, { paddingTop: insets.top, justifyContent: 'center', padding: 24 }]}>
+        <Text style={{ fontSize: 16, fontWeight: '700', color: '#0F172A', marginBottom: 8 }}>
+          Unsupported Account Role
+        </Text>
+        <Text style={{ fontSize: 13, color: '#64748B', marginBottom: 16 }}>
+          This mobile app supports Student and Teacher accounts only.
+        </Text>
+        <TouchableOpacity
+          style={{ backgroundColor: '#EF4444', paddingVertical: 12, borderRadius: 10, alignItems: 'center' }}
+          onPress={logout}
+        >
+          <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Sign Out</Text>
+        </TouchableOpacity>
+      </View>
+    );
   }
 
   // Single-point controlled check:
