@@ -11,6 +11,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { COLORS } from '../utils/constants';
+import { ChevronLeft, Inbox } from 'lucide-react-native';
 
 // ==========================================
 // 1. SCREEN CONTAINER
@@ -226,7 +227,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
 // 7. EMPTY STATE
 // ==========================================
 interface EmptyStateProps {
-  icon?: string;
+  icon?: React.ReactNode;
   title: string;
   message?: string;
   actionTitle?: string;
@@ -234,7 +235,7 @@ interface EmptyStateProps {
 }
 
 export const EmptyState: React.FC<EmptyStateProps> = ({
-  icon = '📭',
+  icon,
   title,
   message,
   actionTitle,
@@ -242,7 +243,17 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 }) => {
   return (
     <Card style={styles.emptyContainer}>
-      <Text style={styles.emptyIcon}>{icon}</Text>
+      {icon ? (
+        typeof icon === 'string' ? (
+          <Text style={styles.emptyIcon}>{icon}</Text>
+        ) : (
+          <View style={headerStyles.emptyIconWrap}>{icon}</View>
+        )
+      ) : (
+        <View style={headerStyles.emptyIconWrap}>
+          <Inbox size={24} color={COLORS.textMuted} />
+        </View>
+      )}
       <Text style={styles.emptyTitle}>{title}</Text>
       {message && <Text style={styles.emptyDesc}>{message}</Text>}
       {actionTitle && onAction && (
@@ -684,3 +695,86 @@ const modalStyles = StyleSheet.create({
     textAlign: 'center',
   },
 });
+
+const headerStyles = StyleSheet.create({
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
+  },
+  appHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.cardBg,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.cardBorder,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    minHeight: 54,
+  },
+  appHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  appHeaderTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    flexShrink: 1,
+  },
+  appHeaderRight: {
+    marginLeft: 12,
+  },
+  emptyIconWrap: {
+    marginBottom: 8,
+  },
+});
+
+// ==========================================
+// 12. BACK BUTTON & APP HEADER
+// ==========================================
+interface BackButtonProps {
+  onPress: () => void;
+  style?: StyleProp<ViewStyle>;
+}
+
+export const BackButton: React.FC<BackButtonProps> = ({ onPress, style }) => (
+  <TouchableOpacity
+    onPress={onPress}
+    style={[headerStyles.backBtn, style]}
+    activeOpacity={0.7}
+    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+    accessibilityLabel="Go back"
+  >
+    <ChevronLeft size={22} color={COLORS.textPrimary} />
+  </TouchableOpacity>
+);
+
+interface AppHeaderProps {
+  title: string;
+  showBack?: boolean;
+  onBack?: () => void;
+  rightAction?: React.ReactNode;
+}
+
+export const AppHeader: React.FC<AppHeaderProps> = ({
+  title,
+  showBack = false,
+  onBack,
+  rightAction,
+}) => (
+  <View style={headerStyles.appHeader}>
+    <View style={headerStyles.appHeaderLeft}>
+      {showBack && onBack ? <BackButton onPress={onBack} /> : null}
+      <Text style={headerStyles.appHeaderTitle} numberOfLines={1}>
+        {title}
+      </Text>
+    </View>
+    {rightAction ? <View style={headerStyles.appHeaderRight}>{rightAction}</View> : null}
+  </View>
+);
