@@ -1,7 +1,6 @@
 import { apiClient } from './client';
 import { storage } from '../storage';
 import {
-  Batch,
   BaseApiResponse,
   Division,
   LoginResponse,
@@ -195,21 +194,6 @@ export const authApi = {
   },
 
   /**
-   * Fetch practical batches for a given division
-   */
-  async getBatches(divisionId?: string): Promise<Batch[]> {
-    const url = divisionId ? `/api/v1/batches/?division=${divisionId}` : '/api/v1/batches/';
-    const res = await apiClient<any>(url, {
-      method: 'GET',
-      requiresAuth: true,
-    });
-    if (Array.isArray(res)) return res;
-    if (res && Array.isArray(res.results)) return res.results;
-    if (res && Array.isArray(res.batches)) return res.batches;
-    return [];
-  },
-
-  /**
    * Update student personal & academic profile details
    */
   async updateStudentProfile(data: {
@@ -219,7 +203,6 @@ export const authApi = {
     student_code?: string;
     roll_number?: string;
     division?: string;
-    batch?: string | null;
     admission_year?: number;
   }): Promise<{ success: boolean; student: StudentProfile }> {
     return apiClient<{ success: boolean; student: StudentProfile }>('/api/v1/students/me/', {
