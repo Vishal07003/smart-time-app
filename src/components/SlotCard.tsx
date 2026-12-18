@@ -43,11 +43,6 @@ export const SlotCard: React.FC<SlotCardProps> = ({
                 <Badge label="RESCHEDULED" type="RESCHEDULED" />
               </View>
             )}
-            {slot.batch && (
-              <View style={styles.batchBadge}>
-                <Text style={styles.batchText}>Batch {slot.batch.name}</Text>
-              </View>
-            )}
           </View>
 
           <Text style={styles.subjectTitle} numberOfLines={2}>
