@@ -63,12 +63,6 @@ export interface Division {
   academic_year?: string;
 }
 
-export interface Batch {
-  id: string;
-  name: string;
-  division?: string;
-}
-
 export interface StudentProfile {
   id: string;
   student_code?: string;
@@ -78,8 +72,6 @@ export interface StudentProfile {
   current_semester?: number;
   division?: Division | string | null;
   division_name?: string;
-  batch?: Batch | string | null;
-  batch_name?: string;
   semester_id?: string;
   semester_number?: number;
   program_id?: string;
@@ -121,7 +113,6 @@ export interface TimetableSlotInfo {
   subject?: SubjectInfo | null;
   teacher_name?: string | null;
   division?: Division | null;
-  batch?: Batch | null;
   classroom?: ClassroomInfo | null;
   laboratory?: LaboratoryInfo | null;
   timetable?: {
