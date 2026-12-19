@@ -63,15 +63,6 @@ export const timetableService = {
               name: raw.division_name,
             }
           : undefined,
-      batch:
-        raw.batch && typeof raw.batch === 'object'
-          ? raw.batch
-          : raw.batch_name
-          ? {
-              id: String(raw.batch || ''),
-              name: raw.batch_name,
-            }
-          : null,
       classroom:
         raw.classroom && typeof raw.classroom === 'object'
           ? raw.classroom
