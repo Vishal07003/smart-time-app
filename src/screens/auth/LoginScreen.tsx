@@ -20,12 +20,10 @@ import { Colors, Radius, Spacing } from '../../theme/tokens';
 
 interface LoginScreenProps {
   onNavigateRegister: () => void;
-  onNavigateVerify: (email?: string) => void;
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({
   onNavigateRegister,
-  onNavigateVerify,
 }) => {
   const { login } = useAuth();
   const passwordRef = useRef<any>(null);
@@ -80,12 +78,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
             <AuthHeader
               activeTab="LOGIN"
               onSelectLogin={() => {}}
@@ -95,7 +92,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             {/* Form Card */}
             <AppCard style={styles.formCard}>
               <AppText variant="sectionHeading" style={styles.cardTitle}>
-                Welcome back
+                Welcome Back
               </AppText>
               <AppText variant="helper" color={Colors.textSecondary} style={styles.cardSubtitle}>
                 Sign in with your account credentials to continue.
@@ -156,10 +153,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               </TouchableOpacity>
             </View>
             <AppText variant="caption" color={Colors.textMuted} style={styles.footerBrand}>
-              SMART-TIME AI • Student App
+              SMART-TIME AI
             </AppText>
-          </ScrollView>
-        </TouchableWithoutFeedback>
+        </ScrollView>
       </KeyboardAvoidingView>
 
       <ConfirmationModal
@@ -170,7 +166,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         cancelText="Later"
         onConfirm={() => {
           setShowVerifyPrompt(false);
-          onNavigateVerify(identifier.trim());
+          onNavigateRegister();
         }}
         onCancel={() => setShowVerifyPrompt(false)}
       />
@@ -189,8 +185,8 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: Spacing.screenHorizontal,
-    paddingVertical: Spacing.xxxl,
-    justifyContent: 'center',
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.xxxl,
   },
   formCard: {
     padding: Spacing.xl,

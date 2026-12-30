@@ -28,14 +28,9 @@ export const AuthHeader: React.FC<AuthHeaderProps> = ({
               SMART-TIME AI
             </AppText>
             <AppText variant="caption" color={Colors.textSecondary}>
-              Student Academic Portal
+              Academic Portal
             </AppText>
           </View>
-        </View>
-        <View style={styles.roleBadge}>
-          <AppText variant="caption" color={Colors.primary} style={styles.roleBadgeText}>
-            Student
-          </AppText>
         </View>
       </View>
 
@@ -113,17 +108,6 @@ const styles = StyleSheet.create({
   brandTitle: {
     fontWeight: '700',
     letterSpacing: 0.3,
-  },
-  roleBadge: {
-    backgroundColor: Colors.primarySoft,
-    borderRadius: Radius.pill,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    borderWidth: Sizes.borderWidth,
-    borderColor: Colors.border,
-  },
-  roleBadgeText: {
-    fontWeight: '600',
   },
   segmentedTrack: {
     flexDirection: 'row',
