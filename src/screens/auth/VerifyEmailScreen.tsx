@@ -1,34 +1,47 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StatusBar,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { authApi } from '../../api/auth';
-import { AlertModal, Button } from '../../components/UIComponents';
-import { COLORS } from '../../utils/constants';
+import { BackButton } from '../../components/BackButton';
+import {
+  AppButton,
+  AppText,
+  AppTextInput,
+  StepIndicator,
+} from '../../components/DesignSystem';
+import { AlertModal } from '../../components/UIComponents';
+import { useAuth } from '../../services/AuthContext';
+import { Colors, Spacing } from '../../theme/tokens';
+
+const REGISTRATION_STEPS = ['Account', 'Verify Email'];
 
 interface VerifyEmailScreenProps {
   initialEmail?: string;
+  onNavigateBack?: () => void;
   onNavigateLogin: () => void;
 }
 
 export const VerifyEmailScreen: React.FC<VerifyEmailScreenProps> = ({
   initialEmail = '',
+  onNavigateBack,
   onNavigateLogin,
 }) => {
+  const { completeSession } = useAuth();
   const [email, setEmail] = useState(initialEmail);
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
-
-  // Alert modal state
+  const [cooldown, setCooldown] = useState(0);
   const [alertConfig, setAlertConfig] = useState<{
     visible: boolean;
     title: string;
@@ -36,267 +49,209 @@ export const VerifyEmailScreen: React.FC<VerifyEmailScreenProps> = ({
     buttonText?: string;
     type: 'success' | 'error' | 'info';
     onClose?: () => void;
-  }>({
-    visible: false,
-    title: '',
-    message: '',
-    type: 'info',
-  });
+  }>({ visible: false, title: '', message: '', type: 'info' });
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown(c => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
 
   const handleVerify = async () => {
-    if (!email.trim() || !otp.trim()) {
-      setErrorMessage('Please enter your email and the 6-digit verification code.');
+    if (loading) return;
+    Keyboard.dismiss();
+
+    if (!email.trim() || otp.trim().length < 6) {
+      setAlertConfig({
+        visible: true,
+        title: 'Invalid Code',
+        message: 'Enter your email and the 6-digit verification code.',
+        type: 'error',
+      });
       return;
     }
 
     try {
       setLoading(true);
-      setErrorMessage('');
       const res = await authApi.verifyEmail(email.trim(), otp.trim());
+      if (res.tokens && res.user) {
+        await completeSession(res.user, res.tokens);
+        return;
+      }
       setAlertConfig({
         visible: true,
-        title: 'Email Verified!',
-        message: res.message || 'Your student account is now verified. You can sign in.',
+        title: 'Email Verified',
+        message:
+          res.message || 'Your email is verified. Sign in to complete your academic profile.',
         buttonText: 'Sign In',
         type: 'success',
         onClose: onNavigateLogin,
       });
     } catch (err: any) {
-      setErrorMessage(err.message || 'Verification failed. Invalid or expired OTP.');
+      setAlertConfig({
+        visible: true,
+        title: 'Verification Failed',
+        message: err?.message || 'Invalid or expired verification code.',
+        type: 'error',
+      });
     } finally {
       setLoading(false);
     }
   };
 
   const handleResend = async () => {
+    if (resending || cooldown > 0) return;
     if (!email.trim()) {
-      setErrorMessage('Please enter your email to resend OTP.');
+      setAlertConfig({
+        visible: true,
+        title: 'Email Required',
+        message: 'Enter your registered email address first.',
+        type: 'error',
+      });
       return;
     }
 
     try {
       setResending(true);
-      setErrorMessage('');
       const res = await authApi.resendOtp(email.trim());
+      setCooldown(60);
       setAlertConfig({
         visible: true,
         title: 'Code Sent',
-        message: res.message || 'A new code was dispatched to your email.',
-        buttonText: 'OK',
+        message: res.message || 'A new 6-digit code was sent to your email.',
         type: 'info',
       });
     } catch (err: any) {
-      setErrorMessage(err.message || 'Could not resend verification code.');
+      setAlertConfig({
+        visible: true,
+        title: 'Resend Failed',
+        message: err?.message || 'Could not resend verification code.',
+        type: 'error',
+      });
     } finally {
       setResending(false);
     }
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={styles.container}
-    >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="dark-content" />
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <View style={styles.header}>
-          <View style={styles.iconCircle}>
-            <Text style={styles.iconText}>✉️</Text>
-          </View>
-          <Text style={styles.title}>Verify Student Email</Text>
-          <Text style={styles.subtitle}>
-            Enter the 6-digit confirmation code sent to your registered email
-          </Text>
-        </View>
-
-        <View style={styles.formCard}>
-          {errorMessage ? (
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>{errorMessage}</Text>
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.backNav}>
+              <BackButton onPress={onNavigateBack || onNavigateLogin} />
             </View>
-          ) : null}
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Student Email</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. student@college.edu"
-              placeholderTextColor={COLORS.textMuted}
+            <StepIndicator steps={REGISTRATION_STEPS} currentStep={2} />
+
+            <AppText variant="heading" style={styles.title}>
+              Verify Your Email
+            </AppText>
+            <AppText variant="body" color={Colors.textSecondary} style={styles.subtitle}>
+              {email.trim()
+                ? `Enter the 6-digit code sent to ${email.trim()}.`
+                : 'Enter the 6-digit code sent to your email address.'}
+            </AppText>
+
+            <AppTextInput
+              label="Email Address"
               value={email}
               onChangeText={setEmail}
-              keyboardType="email-address"
+              placeholder="student@college.edu"
               autoCapitalize="none"
               autoCorrect={false}
+              keyboardType="email-address"
             />
-          </View>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>6-Digit OTP Code</Text>
-            <TextInput
-              style={[styles.input, styles.otpInput]}
-              placeholder="123456"
-              placeholderTextColor={COLORS.textMuted}
+            <AppTextInput
+              label="6-Digit Verification Code"
               value={otp}
-              onChangeText={setOtp}
+              onChangeText={t => setOtp(t.replace(/[^0-9]/g, '').slice(0, 6))}
+              placeholder="000000"
               keyboardType="number-pad"
+              returnKeyType="done"
+              onSubmitEditing={handleVerify}
               maxLength={6}
+              style={styles.otpInput}
             />
-          </View>
 
-          <View style={{ marginTop: 8 }}>
-            <Button
-              title="Verify & Activate"
+            <AppButton
+              label="Verify Email"
               onPress={handleVerify}
               loading={loading}
+              style={styles.submitBtn}
             />
-          </View>
 
-          <View style={styles.resendRow}>
-            <Text style={styles.footerText}>Didn't receive the code? </Text>
-            <TouchableOpacity onPress={handleResend} disabled={resending}>
-              <Text style={styles.linkText}>
-                {resending ? 'Sending...' : 'Resend Code'}
-              </Text>
+            <TouchableOpacity
+              onPress={handleResend}
+              disabled={resending || cooldown > 0}
+              style={styles.resendBtn}
+            >
+              <AppText
+                variant="label"
+                color={cooldown > 0 ? Colors.textMuted : Colors.primary}
+              >
+                {cooldown > 0
+                  ? `Resend code in ${cooldown}s`
+                  : resending
+                  ? 'Sending...'
+                  : 'Resend OTP code'}
+              </AppText>
             </TouchableOpacity>
-          </View>
-        </View>
+          </ScrollView>
+        </TouchableWithoutFeedback>
+      </KeyboardAvoidingView>
 
-        <View style={styles.bottomSection}>
-          <TouchableOpacity onPress={onNavigateLogin}>
-            <Text style={styles.linkText}>← Back to Sign In</Text>
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
-
-      {/* In-app Alert Modal */}
       <AlertModal
         visible={alertConfig.visible}
         title={alertConfig.title}
         message={alertConfig.message}
-        buttonText={alertConfig.buttonText || 'OK'}
+        buttonText={alertConfig.buttonText}
         type={alertConfig.type}
         onClose={() => {
           const cb = alertConfig.onClose;
-          setAlertConfig(prev => ({ ...prev, visible: false }));
+          setAlertConfig(prev => ({ ...prev, visible: false, onClose: undefined }));
           if (cb) cb();
         }}
       />
-    </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
+  safe: { flex: 1, backgroundColor: Colors.background },
+  flex: { flex: 1 },
   scrollContent: {
     flexGrow: 1,
-    padding: 24,
-    justifyContent: 'center',
+    paddingHorizontal: Spacing.screenHorizontal,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.xxxl,
   },
-  header: {
-    alignItems: 'center',
-    marginBottom: 24,
+  backNav: {
+    alignSelf: 'flex-start',
+    paddingVertical: Spacing.sm,
+    marginBottom: Spacing.md,
   },
-  iconCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#EEF2FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#C7D2FE',
-  },
-  iconText: {
-    fontSize: 26,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: COLORS.textPrimary,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    marginTop: 6,
-    textAlign: 'center',
-    lineHeight: 18,
-    paddingHorizontal: 12,
-  },
-  formCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 22,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 3,
-  },
-  errorBox: {
-    backgroundColor: '#FEF2F2',
-    padding: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#FECACA',
-    marginBottom: 14,
-  },
-  errorText: {
-    color: '#B91C1C',
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  inputGroup: {
-    marginBottom: 16,
-  },
-  inputLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: COLORS.textSecondary,
-    marginBottom: 6,
-  },
-  input: {
-    backgroundColor: COLORS.background,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.inputBorder,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: COLORS.textPrimary,
-  },
+  title: { marginBottom: Spacing.sm },
+  subtitle: { marginBottom: Spacing.xxl },
   otpInput: {
-    fontSize: 20,
-    fontWeight: '700',
-    letterSpacing: 8,
     textAlign: 'center',
-  },
-  resendRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 18,
-  },
-  footerText: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-  },
-  linkText: {
-    color: COLORS.primaryLight,
-    fontSize: 13,
+    fontSize: 24,
     fontWeight: '700',
+    letterSpacing: 10,
   },
-  bottomSection: {
-    flexDirection: 'row',
-    justifyContent: 'center',
+  submitBtn: { marginTop: Spacing.sm },
+  resendBtn: {
     alignItems: 'center',
-    marginTop: 24,
+    marginTop: Spacing.xl,
+    padding: Spacing.sm,
   },
 });

@@ -4,25 +4,37 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StatusBar,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Button } from '../../components/UIComponents';
-import { useAuth } from '../../services/AuthContext';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { authApi } from '../../api/auth';
-import { Batch, Division, Program, Semester } from '../../types';
-import { COLORS } from '../../utils/constants';
+import { BackButton } from '../../components/BackButton';
+import {
+  AppButton,
+  AppText,
+  AppTextInput,
+  StepIndicator,
+} from '../../components/DesignSystem';
+import { useAuth } from '../../services/AuthContext';
+import { Colors, Radius, Spacing } from '../../theme/tokens';
+import { Division, Program, Semester } from '../../types';
+
+const REGISTRATION_STEPS = ['Account', 'Verify Email', 'Profile'];
 
 interface CompleteProfileScreenProps {
   onComplete: () => void;
+  onBack?: () => void;
 }
 
-export const CompleteProfileScreen: React.FC<CompleteProfileScreenProps> = ({ onComplete }) => {
-  const { user, studentProfile, completeProfile } = useAuth();
-  
+export const CompleteProfileScreen: React.FC<CompleteProfileScreenProps> = ({
+  onComplete,
+  onBack,
+}) => {
+  const { user, studentProfile, completeProfile, logout } = useAuth();
+
   // Personal Details
   const [firstName, setFirstName] = useState(user?.first_name || '');
   const [lastName, setLastName] = useState(user?.last_name || '');
@@ -38,7 +50,7 @@ export const CompleteProfileScreen: React.FC<CompleteProfileScreenProps> = ({ on
     studentProfile?.admission_year?.toString() || new Date().getFullYear().toString()
   );
 
-  // Master Data Hierarchy: Program -> Semester -> Division -> Practical Batch
+  // Master Data Hierarchy: Program -> Semester -> Division
   const [programs, setPrograms] = useState<Program[]>([]);
   const [selectedProgramId, setSelectedProgramId] = useState<string>('');
 
@@ -48,14 +60,10 @@ export const CompleteProfileScreen: React.FC<CompleteProfileScreenProps> = ({ on
   const [divisions, setDivisions] = useState<Division[]>([]);
   const [selectedDivisionId, setSelectedDivisionId] = useState<string>('');
 
-  const [batches, setBatches] = useState<Batch[]>([]);
-  const [selectedBatchId, setSelectedBatchId] = useState<string>('');
-
   // Loading States
   const [loadingPrograms, setLoadingPrograms] = useState(true);
   const [loadingSemesters, setLoadingSemesters] = useState(false);
   const [loadingDivisions, setLoadingDivisions] = useState(false);
-  const [loadingBatches, setLoadingBatches] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -163,43 +171,6 @@ export const CompleteProfileScreen: React.FC<CompleteProfileScreenProps> = ({ on
     };
   }, [selectedSemesterId]);
 
-  // 4. When Division changes -> Load Practical Batches
-  useEffect(() => {
-    if (!selectedDivisionId) {
-      setBatches([]);
-      setSelectedBatchId('');
-      return;
-    }
-    let isMounted = true;
-    const loadBatches = async () => {
-      try {
-        setLoadingBatches(true);
-        const batchList = await authApi.getBatches(selectedDivisionId);
-        if (isMounted) {
-          setBatches(batchList);
-          if (batchList.length > 0) {
-            setSelectedBatchId(batchList[0].id);
-          } else {
-            setSelectedBatchId('');
-          }
-        }
-      } catch {
-        if (isMounted) {
-          setBatches([]);
-          setSelectedBatchId('');
-        }
-      } finally {
-        if (isMounted) {
-          setLoadingBatches(false);
-        }
-      }
-    };
-    loadBatches();
-    return () => {
-      isMounted = false;
-    };
-  }, [selectedDivisionId]);
-
   const handleSubmit = async () => {
     if (!firstName.trim()) {
       setErrorMessage('Please enter your first name.');
@@ -239,14 +210,12 @@ export const CompleteProfileScreen: React.FC<CompleteProfileScreenProps> = ({ on
         student_code: studentCode.trim(),
         roll_number: rollNumber.trim(),
         division: selectedDivisionId,
-        batch: selectedBatchId || null,
         admission_year: parsedYear,
         first_name: firstName.trim(),
         last_name: lastName.trim(),
         phone: phone.trim() || undefined,
       });
 
-      // Direct reset/transition to Dashboard
       onComplete();
     } catch (err: any) {
       setErrorMessage(err.message || 'Could not complete profile. Please try again.');
@@ -256,144 +225,128 @@ export const CompleteProfileScreen: React.FC<CompleteProfileScreenProps> = ({ on
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={styles.container}
-    >
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
-          <View style={styles.iconCircle}>
-            <Text style={styles.iconText}>🎓</Text>
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="dark-content" />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.flex}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.backNav}>
+            <BackButton onPress={onBack || logout} />
           </View>
-          <Text style={styles.title}>Complete Student Profile</Text>
-          <Text style={styles.subtitle}>
-            Please fill in your personal and academic details to activate your student account and class timetable.
-          </Text>
-        </View>
 
-        <View style={styles.formCard}>
+          <StepIndicator steps={REGISTRATION_STEPS} currentStep={3} />
+
+          <AppText variant="heading" style={styles.title}>
+            Complete Student Profile
+          </AppText>
+          <AppText variant="body" color={Colors.textSecondary} style={styles.subtitle}>
+            Fill in your personal and academic details to activate your account and timetable.
+          </AppText>
+
           {errorMessage ? (
             <View style={styles.errorBox}>
-              <Text style={styles.errorText}>⚠️ {errorMessage}</Text>
+              <AppText variant="helper" color={Colors.error} style={styles.errorText}>
+                {errorMessage}
+              </AppText>
             </View>
           ) : null}
 
           {/* SECTION 1: PERSONAL DETAILS */}
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>👤 Personal Details</Text>
-          </View>
+          <AppText variant="sectionHeading" style={styles.sectionHeading}>
+            Personal Details
+          </AppText>
 
-          <View style={styles.readOnlyRow}>
-            <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-              <Text style={styles.inputLabel}>Username (Account)</Text>
-              <TextInput
-                style={[styles.input, styles.readOnlyInput]}
-                value={user?.username || ''}
-                editable={false}
-              />
-            </View>
-            <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-              <Text style={styles.inputLabel}>Email (Verified)</Text>
-              <TextInput
-                style={[styles.input, styles.readOnlyInput]}
-                value={user?.email || ''}
-                editable={false}
-              />
-            </View>
-          </View>
+          <AppTextInput
+            label="Username"
+            value={user?.username || ''}
+            editable={false}
+            style={styles.readOnlyInput}
+          />
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>First Name *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. Rahul"
-              placeholderTextColor={COLORS.textMuted}
-              value={firstName}
-              onChangeText={setFirstName}
-              autoCapitalize="words"
-            />
-          </View>
+          <AppTextInput
+            label="Email (Verified)"
+            value={user?.email || ''}
+            editable={false}
+            style={styles.readOnlyInput}
+          />
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Last Name</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. Sharma"
-              placeholderTextColor={COLORS.textMuted}
-              value={lastName}
-              onChangeText={setLastName}
-              autoCapitalize="words"
-            />
-          </View>
+          <AppTextInput
+            label="First Name *"
+            placeholder="e.g. Rahul"
+            value={firstName}
+            onChangeText={setFirstName}
+            autoCapitalize="words"
+          />
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Phone Number (10 digits)</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. 9876543210"
-              placeholderTextColor={COLORS.textMuted}
-              value={phone}
-              onChangeText={setPhone}
-              keyboardType="phone-pad"
-            />
-          </View>
+          <AppTextInput
+            label="Last Name"
+            placeholder="e.g. Sharma"
+            value={lastName}
+            onChangeText={setLastName}
+            autoCapitalize="words"
+          />
+
+          <AppTextInput
+            label="Phone Number"
+            placeholder="e.g. 9876543210"
+            value={phone}
+            onChangeText={setPhone}
+            keyboardType="phone-pad"
+          />
 
           {/* SECTION 2: ACADEMIC DETAILS */}
-          <View style={[styles.sectionHeader, { marginTop: 16 }]}>
-            <Text style={styles.sectionTitle}>📚 Academic Details</Text>
-          </View>
+          <AppText variant="sectionHeading" style={[styles.sectionHeading, styles.sectionGap]}>
+            Academic Details
+          </AppText>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Student Code / Enrollment ID *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. STU-2024-001"
-              placeholderTextColor={COLORS.textMuted}
-              value={studentCode}
-              onChangeText={setStudentCode}
-              autoCapitalize="characters"
-            />
-          </View>
+          <AppTextInput
+            label="Student Code / Enrollment ID *"
+            placeholder="e.g. STU-2024-001"
+            value={studentCode}
+            onChangeText={setStudentCode}
+            autoCapitalize="characters"
+          />
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Roll Number (within division) *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. 101, A-24"
-              placeholderTextColor={COLORS.textMuted}
-              value={rollNumber}
-              onChangeText={setRollNumber}
-              autoCapitalize="characters"
-            />
-          </View>
+          <AppTextInput
+            label="Roll Number *"
+            placeholder="e.g. 101, A-24"
+            value={rollNumber}
+            onChangeText={setRollNumber}
+            autoCapitalize="characters"
+          />
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Admission Year *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. 2024"
-              placeholderTextColor={COLORS.textMuted}
-              value={admissionYear}
-              onChangeText={(text) => {
-                const cleaned = text.replace(/[^0-9]/g, '').slice(0, 4);
-                setAdmissionYear(cleaned);
-              }}
-              keyboardType="number-pad"
-              maxLength={4}
-            />
-          </View>
+          <AppTextInput
+            label="Admission Year *"
+            placeholder="e.g. 2024"
+            value={admissionYear}
+            onChangeText={text => {
+              const cleaned = text.replace(/[^0-9]/g, '').slice(0, 4);
+              setAdmissionYear(cleaned);
+            }}
+            keyboardType="number-pad"
+            maxLength={4}
+          />
 
-          {/* ACADEMIC HIERARCHY SELECTORS */}
           {/* 1. Program Selection */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Academic Program *</Text>
+          <View style={styles.selectorGroup}>
+            <AppText variant="label" style={styles.selectorLabel}>
+              Academic Program *
+            </AppText>
             {loadingPrograms ? (
-              <ActivityIndicator size="small" color={COLORS.primaryLight} style={{ marginVertical: 8 }} />
+              <ActivityIndicator size="small" color={Colors.primary} style={styles.loader} />
             ) : programs.length === 0 ? (
-              <Text style={styles.emptyNotice}>No programs configured. Contact admin.</Text>
+              <AppText variant="helper" color={Colors.textMuted}>
+                No programs configured. Contact admin.
+              </AppText>
             ) : (
               <View style={styles.chipRow}>
-                {programs.map((p) => {
+                {programs.map(p => {
                   const isSelected = p.id === selectedProgramId;
                   return (
                     <TouchableOpacity
@@ -401,9 +354,13 @@ export const CompleteProfileScreen: React.FC<CompleteProfileScreenProps> = ({ on
                       style={[styles.chip, isSelected && styles.chipActive]}
                       onPress={() => setSelectedProgramId(p.id)}
                     >
-                      <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
+                      <AppText
+                        variant="helper"
+                        color={isSelected ? Colors.primary : Colors.textSecondary}
+                        style={isSelected ? styles.chipTextActive : styles.chipText}
+                      >
                         {p.code} - {p.name}
-                      </Text>
+                      </AppText>
                     </TouchableOpacity>
                   );
                 })}
@@ -412,15 +369,19 @@ export const CompleteProfileScreen: React.FC<CompleteProfileScreenProps> = ({ on
           </View>
 
           {/* 2. Semester Selection */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Semester *</Text>
+          <View style={styles.selectorGroup}>
+            <AppText variant="label" style={styles.selectorLabel}>
+              Semester *
+            </AppText>
             {loadingSemesters ? (
-              <ActivityIndicator size="small" color={COLORS.primaryLight} style={{ marginVertical: 8 }} />
+              <ActivityIndicator size="small" color={Colors.primary} style={styles.loader} />
             ) : semesters.length === 0 ? (
-              <Text style={styles.emptyNotice}>No semesters found for this program.</Text>
+              <AppText variant="helper" color={Colors.textMuted}>
+                No semesters found for this program.
+              </AppText>
             ) : (
               <View style={styles.chipRow}>
-                {semesters.map((s) => {
+                {semesters.map(s => {
                   const isSelected = s.id === selectedSemesterId;
                   return (
                     <TouchableOpacity
@@ -428,9 +389,13 @@ export const CompleteProfileScreen: React.FC<CompleteProfileScreenProps> = ({ on
                       style={[styles.chip, isSelected && styles.chipActive]}
                       onPress={() => setSelectedSemesterId(s.id)}
                     >
-                      <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
-                        Semester {s.number} ({s.academic_year})
-                      </Text>
+                      <AppText
+                        variant="helper"
+                        color={isSelected ? Colors.primary : Colors.textSecondary}
+                        style={isSelected ? styles.chipTextActive : styles.chipText}
+                      >
+                        Sem {s.number} ({s.academic_year})
+                      </AppText>
                     </TouchableOpacity>
                   );
                 })}
@@ -439,15 +404,19 @@ export const CompleteProfileScreen: React.FC<CompleteProfileScreenProps> = ({ on
           </View>
 
           {/* 3. Division Selection */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Division / Section *</Text>
+          <View style={styles.selectorGroup}>
+            <AppText variant="label" style={styles.selectorLabel}>
+              Division / Section *
+            </AppText>
             {loadingDivisions ? (
-              <ActivityIndicator size="small" color={COLORS.primaryLight} style={{ marginVertical: 8 }} />
+              <ActivityIndicator size="small" color={Colors.primary} style={styles.loader} />
             ) : divisions.length === 0 ? (
-              <Text style={styles.emptyNotice}>No divisions found for this semester.</Text>
+              <AppText variant="helper" color={Colors.textMuted}>
+                No divisions found for this semester.
+              </AppText>
             ) : (
               <View style={styles.chipRow}>
-                {divisions.map((d) => {
+                {divisions.map(d => {
                   const isSelected = d.id === selectedDivisionId;
                   return (
                     <TouchableOpacity
@@ -455,9 +424,13 @@ export const CompleteProfileScreen: React.FC<CompleteProfileScreenProps> = ({ on
                       style={[styles.chip, isSelected && styles.chipActive]}
                       onPress={() => setSelectedDivisionId(d.id)}
                     >
-                      <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
+                      <AppText
+                        variant="helper"
+                        color={isSelected ? Colors.primary : Colors.textSecondary}
+                        style={isSelected ? styles.chipTextActive : styles.chipText}
+                      >
                         Division {d.name}
-                      </Text>
+                      </AppText>
                     </TouchableOpacity>
                   );
                 })}
@@ -465,208 +438,124 @@ export const CompleteProfileScreen: React.FC<CompleteProfileScreenProps> = ({ on
             )}
           </View>
 
-          {/* 4. Practical Batch Selection (Optional) */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Practical Batch (Optional)</Text>
-            {loadingBatches ? (
-              <ActivityIndicator size="small" color={COLORS.primaryLight} style={{ marginVertical: 8 }} />
-            ) : batches.length === 0 ? (
-              <Text style={styles.emptyNotice}>No batches for this division (optional).</Text>
-            ) : (
-              <View style={styles.chipRow}>
-                <TouchableOpacity
-                  style={[styles.chip, !selectedBatchId && styles.chipActive]}
-                  onPress={() => setSelectedBatchId('')}
-                >
-                  <Text style={[styles.chipText, !selectedBatchId && styles.chipTextActive]}>
-                    None / All Batches
-                  </Text>
-                </TouchableOpacity>
-                {batches.map((b) => {
-                  const isSelected = b.id === selectedBatchId;
-                  return (
-                    <TouchableOpacity
-                      key={b.id}
-                      style={[styles.chip, isSelected && styles.chipActive]}
-                      onPress={() => setSelectedBatchId(b.id)}
-                    >
-                      <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
-                        Batch {b.name}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            )}
-          </View>
-
-          {/* Student Status (Controlled default: Active) */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Student Status</Text>
+          {/* Student Status */}
+          <View style={styles.selectorGroup}>
+            <AppText variant="label" style={styles.selectorLabel}>
+              Student Status
+            </AppText>
             <View style={styles.statusBadge}>
-              <Text style={styles.statusBadgeText}>ACTIVE (Enrolled)</Text>
+              <AppText variant="helper" color={Colors.success} style={styles.statusBadgeText}>
+                ACTIVE (Enrolled)
+              </AppText>
             </View>
           </View>
 
-          <View style={{ marginTop: 20 }}>
-            <Button
-              title="Save & Proceed to Dashboard"
-              onPress={handleSubmit}
-              loading={submitting}
-            />
-          </View>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+          <AppButton
+            label="Save & Proceed to Dashboard"
+            onPress={handleSubmit}
+            loading={submitting}
+            style={styles.submitBtn}
+          />
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  safe: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: Colors.background,
+  },
+  flex: {
+    flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    padding: 24,
-    justifyContent: 'center',
+    paddingHorizontal: Spacing.screenHorizontal,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.xxxl,
   },
-  header: {
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  iconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: 'rgba(79, 70, 229, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(79, 70, 229, 0.4)',
-  },
-  iconText: {
-    fontSize: 28,
+  backNav: {
+    alignSelf: 'flex-start',
+    paddingVertical: Spacing.sm,
+    marginBottom: Spacing.md,
   },
   title: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: COLORS.textPrimary,
+    marginBottom: Spacing.sm,
   },
   subtitle: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    marginTop: 6,
-    textAlign: 'center',
-    lineHeight: 18,
-    paddingHorizontal: 16,
-  },
-  formCard: {
-    backgroundColor: COLORS.cardBg,
-    borderRadius: 20,
-    padding: 22,
-    borderWidth: 1,
-    borderColor: COLORS.cardBorder,
+    marginBottom: Spacing.xl,
   },
   errorBox: {
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
-    padding: 12,
-    borderRadius: 10,
+    backgroundColor: Colors.errorSoft,
+    padding: Spacing.md,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.3)',
-    marginBottom: 14,
+    borderColor: Colors.error,
+    marginBottom: Spacing.lg,
   },
   errorText: {
-    color: '#F87171',
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  inputGroup: {
-    marginBottom: 16,
-  },
-  inputLabel: {
-    fontSize: 13,
     fontWeight: '600',
-    color: COLORS.textSecondary,
-    marginBottom: 6,
   },
-  input: {
-    backgroundColor: COLORS.background,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.inputBorder,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: COLORS.textPrimary,
+  sectionHeading: {
+    marginBottom: Spacing.lg,
+    paddingBottom: Spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+  },
+  sectionGap: {
+    marginTop: Spacing.lg,
+  },
+  readOnlyInput: {
+    color: Colors.textSecondary,
+  },
+  selectorGroup: {
+    marginBottom: Spacing.lg + 2,
+  },
+  selectorLabel: {
+    marginBottom: Spacing.sm,
+  },
+  loader: {
+    marginVertical: Spacing.sm,
+    alignSelf: 'flex-start',
   },
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 4,
+    gap: Spacing.sm,
   },
   chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: Colors.border,
   },
   chipActive: {
-    backgroundColor: '#EEF2FF',
-    borderColor: COLORS.primary,
+    backgroundColor: Colors.primarySoft,
+    borderColor: Colors.primary,
   },
   chipText: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
     fontWeight: '500',
   },
   chipTextActive: {
-    color: COLORS.primary,
     fontWeight: '700',
-  },
-  sectionHeader: {
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.cardBorder,
-    marginBottom: 14,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  readOnlyRow: {
-    flexDirection: 'row',
-    marginBottom: 4,
-  },
-  readOnlyInput: {
-    backgroundColor: '#F1F5F9',
-    color: COLORS.textSecondary,
-    borderStyle: 'solid',
-    borderColor: '#E2E8F0',
-  },
-  emptyNotice: {
-    color: COLORS.textMuted,
-    fontSize: 13,
-    fontStyle: 'italic',
-    paddingVertical: 4,
   },
   statusBadge: {
-    backgroundColor: '#ECFDF5',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
+    backgroundColor: Colors.successSoft,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.sm,
     alignSelf: 'flex-start',
     borderWidth: 1,
-    borderColor: '#A7F3D0',
+    borderColor: Colors.success,
   },
   statusBadgeText: {
-    color: '#059669',
-    fontSize: 13,
     fontWeight: '700',
+  },
+  submitBtn: {
+    marginTop: Spacing.md,
   },
 });

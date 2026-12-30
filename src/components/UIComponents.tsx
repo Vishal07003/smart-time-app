@@ -11,7 +11,8 @@ import {
   ViewStyle,
 } from 'react-native';
 import { COLORS } from '../utils/constants';
-import { ChevronLeft, Inbox } from 'lucide-react-native';
+import { Inbox } from 'lucide-react-native';
+import { BackButton } from './BackButton';
 
 // ==========================================
 // 1. SCREEN CONTAINER
@@ -738,22 +739,7 @@ const headerStyles = StyleSheet.create({
 // ==========================================
 // 12. BACK BUTTON & APP HEADER
 // ==========================================
-interface BackButtonProps {
-  onPress: () => void;
-  style?: StyleProp<ViewStyle>;
-}
-
-export const BackButton: React.FC<BackButtonProps> = ({ onPress, style }) => (
-  <TouchableOpacity
-    onPress={onPress}
-    style={[headerStyles.backBtn, style]}
-    activeOpacity={0.7}
-    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-    accessibilityLabel="Go back"
-  >
-    <ChevronLeft size={22} color={COLORS.textPrimary} />
-  </TouchableOpacity>
-);
+export { BackButton } from './BackButton';
 
 interface AppHeaderProps {
   title: string;

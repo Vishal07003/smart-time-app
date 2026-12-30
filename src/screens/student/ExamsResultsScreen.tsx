@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Award, Calendar, Clock, Download, FileText } from 'lucide-react-native';
+import { LoadingState } from '../../components/UIComponents';
 import { timetableService } from '../../services/timetableService';
 import {
   ExaminationInfo,
@@ -94,12 +95,7 @@ export const ExamsResultsScreen: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.mutedText}>Loading academic records...</Text>
-      </View>
-    );
+    return <LoadingState message="Loading academic records..." />;
   }
 
   return (

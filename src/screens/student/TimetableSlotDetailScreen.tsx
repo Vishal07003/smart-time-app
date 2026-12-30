@@ -6,7 +6,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Badge, Card } from '../../components/UIComponents';
+import { AppHeader, Badge, Card } from '../../components/UIComponents';
 import { RescheduledClassItem, TimetableSlotInfo } from '../../types';
 import { COLORS } from '../../utils/constants';
 
@@ -32,18 +32,11 @@ export const TimetableSlotDetailScreen: React.FC<TimetableSlotDetailScreenProps>
     : 'Not Assigned';
 
   const divisionText = slot.division?.name || 'Assigned Division';
-  const batchText = slot.batch?.name ? `Batch ${slot.batch.name}` : 'Entire Division';
 
   return (
     <View style={styles.container}>
       {/* Header Bar */}
-      <View style={styles.headerBar}>
-        <TouchableOpacity style={styles.backButton} onPress={onBack}>
-          <Text style={styles.backButtonText}>← Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Slot Details</Text>
-        <View style={{ width: 60 }} />
-      </View>
+      <AppHeader title="Slot Details" showBack onBack={onBack} />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Status & Type Bar */}
@@ -155,11 +148,6 @@ export const TimetableSlotDetailScreen: React.FC<TimetableSlotDetailScreenProps>
           </View>
 
           <View style={styles.divider} />
-
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Practical Batch</Text>
-            <Text style={styles.infoValue}>{batchText}</Text>
-          </View>
 
           <View style={styles.divider} />
 

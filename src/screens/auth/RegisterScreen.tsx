@@ -1,17 +1,28 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StatusBar,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { authApi } from '../../api/auth';
-import { AlertModal, Button } from '../../components/UIComponents';
-import { COLORS } from '../../utils/constants';
+import { BackButton } from '../../components/BackButton';
+import {
+  AppButton,
+  AppText,
+  AppTextInput,
+  StepIndicator,
+} from '../../components/DesignSystem';
+import { AlertModal } from '../../components/UIComponents';
+import { Colors, Spacing } from '../../theme/tokens';
+
+const REGISTRATION_STEPS = ['Account', 'Verify Email'];
 
 interface RegisterScreenProps {
   onNavigateLogin: () => void;
@@ -22,235 +33,342 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
   onNavigateLogin,
   onNavigateVerify,
 }) => {
+  const scrollViewRef = useRef<any>(null);
+  const fullNameRef = useRef<any>(null);
+  const emailRef = useRef<any>(null);
+  const passwordRef = useRef<any>(null);
+  const confirmRef = useRef<any>(null);
+  const fieldLayoutsRef = useRef<Record<string, { y: number; height: number }>>({});
+  const scrollOffsetRef = useRef(0);
+  const viewportHeightRef = useRef(0);
+  const keyboardHeightRef = useRef(0);
+  const activeFieldRef = useRef<string | null>(null);
+  const [androidKeyboardPadding, setAndroidKeyboardPadding] = useState(0);
+
+  const ensureFieldVisible = (key: string) => {
+    const layout = fieldLayoutsRef.current[key];
+    if (!layout || viewportHeightRef.current <= 0) return;
+
+    const clearance = 20;
+    const effectiveViewportHeight =
+      Platform.OS === 'android'
+        ? Math.max(0, viewportHeightRef.current - keyboardHeightRef.current)
+        : viewportHeightRef.current;
+
+    const fieldBottom = layout.y + layout.height;
+    const visibleTop = scrollOffsetRef.current;
+    const visibleBottom = visibleTop + effectiveViewportHeight - clearance;
+
+    if (fieldBottom > visibleBottom) {
+      const targetY = fieldBottom - effectiveViewportHeight + clearance;
+      scrollViewRef.current?.scrollTo({
+        y: Math.max(0, targetY),
+        animated: true,
+      });
+    } else if (layout.y < visibleTop) {
+      scrollViewRef.current?.scrollTo({
+        y: Math.max(0, layout.y - clearance),
+        animated: true,
+      });
+    }
+  };
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const showSub = Keyboard.addListener('keyboardDidShow', e => {
+      const kbHeight = e.endCoordinates?.height || 0;
+      keyboardHeightRef.current = kbHeight;
+      setAndroidKeyboardPadding(kbHeight);
+      if (activeFieldRef.current) {
+        const key = activeFieldRef.current;
+        setTimeout(() => ensureFieldVisible(key), 50);
+      }
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      keyboardHeightRef.current = 0;
+      setAndroidKeyboardPadding(0);
+      activeFieldRef.current = null;
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const handleFieldFocus = (key: string) => {
+    activeFieldRef.current = key;
+    if (Platform.OS === 'android' && keyboardHeightRef.current === 0) {
+      // Wait for keyboardDidShow so we use the actual keyboard height
+      return;
+    }
+    setTimeout(() => ensureFieldVisible(key), 80);
+  };
+
   const [username, setUsername] = useState('');
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
-  const [successModalVisible, setSuccessModalVisible] = useState(false);
+  const [alertConfig, setAlertConfig] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    type: 'success' | 'error' | 'info';
+    onClose?: () => void;
+  }>({ visible: false, title: '', message: '', type: 'info' });
 
   const handleRegister = async () => {
+    if (loading) return;
+    Keyboard.dismiss();
+
     if (!username.trim() || !email.trim() || !password || !confirmPassword) {
-      setErrorMessage('Please fill in all registration fields.');
+      setAlertConfig({
+        visible: true,
+        title: 'Missing Fields',
+        message: 'Please fill in all registration fields.',
+        type: 'error',
+      });
       return;
     }
-
     if (password !== confirmPassword) {
-      setErrorMessage('Passwords do not match.');
+      setAlertConfig({
+        visible: true,
+        title: 'Password Mismatch',
+        message: 'Passwords do not match.',
+        type: 'error',
+      });
       return;
     }
 
     try {
       setLoading(true);
-      setErrorMessage('');
       await authApi.register(
         username.trim(),
         email.trim(),
         password,
-        confirmPassword
+        confirmPassword,
+        fullName.trim() || undefined
       );
-
-      setSuccessModalVisible(true);
+      setAlertConfig({
+        visible: true,
+        title: 'Verification Code Sent',
+        message: `We sent a 6-digit OTP to ${email.trim()}. Verify your email to activate your account.`,
+        type: 'success',
+        onClose: () => onNavigateVerify(email.trim()),
+      });
     } catch (err: any) {
-      setErrorMessage(err.message || 'Registration failed. Please check inputs.');
+      setAlertConfig({
+        visible: true,
+        title: 'Registration Failed',
+        message: err?.message || 'Registration failed. Please check your inputs.',
+        type: 'error',
+      });
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={styles.container}
-    >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="dark-content" />
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.header}>
-          <Text style={styles.title}>Create Student Account</Text>
-          <Text style={styles.subtitle}>
-            Register with your student email to access schedules
-          </Text>
-        </View>
-
-        <View style={styles.formCard}>
-          {errorMessage ? (
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>{errorMessage}</Text>
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+          <ScrollView
+            ref={scrollViewRef}
+            contentContainerStyle={[
+              styles.scrollContent,
+              Platform.OS === 'android' && androidKeyboardPadding > 0
+                ? { paddingBottom: androidKeyboardPadding + 20 }
+                : undefined,
+            ]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            scrollEventThrottle={16}
+            onLayout={e => {
+              viewportHeightRef.current = e.nativeEvent.layout.height;
+            }}
+            onScroll={e => {
+              scrollOffsetRef.current = e.nativeEvent.contentOffset.y;
+            }}
+          >
+            <View style={styles.backNav}>
+              <BackButton onPress={onNavigateLogin} />
             </View>
-          ) : null}
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Username</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. john_doe"
-              placeholderTextColor={COLORS.textMuted}
-              value={username}
-              onChangeText={setUsername}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-          </View>
+            <StepIndicator steps={REGISTRATION_STEPS} currentStep={1} />
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>College Email Address</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. john@college.edu"
-              placeholderTextColor={COLORS.textMuted}
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-          </View>
+            <AppText variant="heading" style={styles.title}>
+              Create Student Account
+            </AppText>
+            <AppText variant="body" color={Colors.textSecondary} style={styles.subtitle}>
+              Register with your email to receive a 6-digit verification code.
+            </AppText>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Password</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="At least 8 characters"
-              placeholderTextColor={COLORS.textMuted}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoCapitalize="none"
-            />
-          </View>
+            <View
+              onLayout={e => {
+                const { y, height } = e.nativeEvent.layout;
+                fieldLayoutsRef.current.username = { y, height };
+              }}
+            >
+              <AppTextInput
+                label="Username"
+                value={username}
+                onChangeText={setUsername}
+                placeholder="e.g. aarav_sharma"
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onFocus={() => handleFieldFocus('username')}
+                onSubmitEditing={() => fullNameRef.current?.focus()}
+              />
+            </View>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Confirm Password</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Repeat password"
-              placeholderTextColor={COLORS.textMuted}
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              secureTextEntry
-              autoCapitalize="none"
-            />
-          </View>
+            <View
+              onLayout={e => {
+                const { y, height } = e.nativeEvent.layout;
+                fieldLayoutsRef.current.fullName = { y, height };
+              }}
+            >
+              <AppTextInput
+                ref={fullNameRef}
+                label="Full Name"
+                value={fullName}
+                onChangeText={setFullName}
+                placeholder="e.g. Aarav Sharma"
+                autoCapitalize="words"
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onFocus={() => handleFieldFocus('fullName')}
+                onSubmitEditing={() => emailRef.current?.focus()}
+              />
+            </View>
 
-          <View style={{ marginTop: 8 }}>
-            <Button
-              title="Create Account"
+            <View
+              onLayout={e => {
+                const { y, height } = e.nativeEvent.layout;
+                fieldLayoutsRef.current.email = { y, height };
+              }}
+            >
+              <AppTextInput
+                ref={emailRef}
+                label="Email Address"
+                value={email}
+                onChangeText={setEmail}
+                placeholder="student@college.edu"
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onFocus={() => handleFieldFocus('email')}
+                onSubmitEditing={() => passwordRef.current?.focus()}
+              />
+            </View>
+
+            <View
+              onLayout={e => {
+                const { y, height } = e.nativeEvent.layout;
+                fieldLayoutsRef.current.password = { y, height };
+              }}
+            >
+              <AppTextInput
+                ref={passwordRef}
+                label="Password"
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Create a strong password"
+                enablePasswordToggle
+                autoCapitalize="none"
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onFocus={() => handleFieldFocus('password')}
+                onSubmitEditing={() => confirmRef.current?.focus()}
+              />
+            </View>
+
+            <View
+              onLayout={e => {
+                const { y, height } = e.nativeEvent.layout;
+                fieldLayoutsRef.current.confirm = { y, height };
+              }}
+            >
+              <AppTextInput
+                ref={confirmRef}
+                label="Confirm Password"
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                placeholder="Re-enter password"
+                enablePasswordToggle
+                autoCapitalize="none"
+                returnKeyType="done"
+                onFocus={() => handleFieldFocus('confirm')}
+                onSubmitEditing={handleRegister}
+              />
+            </View>
+
+            <AppButton
+              label="Continue to Email Verification"
               onPress={handleRegister}
               loading={loading}
+              style={styles.submitBtn}
             />
-          </View>
-        </View>
 
-        <View style={styles.bottomSection}>
-          <Text style={styles.footerText}>Already have an account? </Text>
-          <TouchableOpacity onPress={onNavigateLogin}>
-            <Text style={styles.linkText}>Sign In</Text>
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
+            <View style={styles.footerRow}>
+              <AppText variant="body" color={Colors.textSecondary}>
+                Already have an account?{' '}
+              </AppText>
+              <TouchableOpacity onPress={onNavigateLogin} accessibilityRole="button">
+                <AppText variant="body" color={Colors.primary} style={styles.linkText}>
+                  Sign In
+                </AppText>
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
+        </TouchableWithoutFeedback>
+      </KeyboardAvoidingView>
 
-      {/* Account Created Modal */}
       <AlertModal
-        visible={successModalVisible}
-        title="Account Created"
-        message="A 6-digit verification code has been dispatched to your email."
-        buttonText="Enter OTP"
-        type="success"
+        visible={alertConfig.visible}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        type={alertConfig.type}
         onClose={() => {
-          setSuccessModalVisible(false);
-          onNavigateVerify(email.trim());
+          const cb = alertConfig.onClose;
+          setAlertConfig(prev => ({ ...prev, visible: false, onClose: undefined }));
+          if (cb) cb();
         }}
       />
-    </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
+  safe: { flex: 1, backgroundColor: Colors.background },
+  flex: { flex: 1 },
   scrollContent: {
     flexGrow: 1,
-    padding: 24,
-    justifyContent: 'center',
+    paddingHorizontal: Spacing.screenHorizontal,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.xxxl,
   },
-  header: {
-    alignItems: 'center',
-    marginBottom: 24,
+  backNav: {
+    alignSelf: 'flex-start',
+    paddingVertical: Spacing.sm,
+    marginBottom: Spacing.md,
   },
-  title: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: COLORS.textPrimary,
-    letterSpacing: 0.5,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    marginTop: 6,
-    textAlign: 'center',
-  },
-  formCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 22,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 3,
-  },
-  errorBox: {
-    backgroundColor: '#FEF2F2',
-    padding: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#FECACA',
-    marginBottom: 14,
-  },
-  errorText: {
-    color: '#B91C1C',
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  inputGroup: {
-    marginBottom: 16,
-  },
-  inputLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: COLORS.textSecondary,
-    marginBottom: 6,
-  },
-  input: {
-    backgroundColor: COLORS.background,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.inputBorder,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: COLORS.textPrimary,
-  },
-  bottomSection: {
+  title: { marginBottom: Spacing.sm },
+  subtitle: { marginBottom: Spacing.xxl },
+  submitBtn: { marginTop: Spacing.sm },
+  footerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 24,
+    marginTop: Spacing.xl,
   },
-  footerText: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-  },
-  linkText: {
-    color: COLORS.primaryLight,
-    fontSize: 14,
-    fontWeight: '700',
-  },
+  linkText: { fontWeight: '600' },
 });

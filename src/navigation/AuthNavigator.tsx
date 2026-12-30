@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { BackHandler, View } from 'react-native';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { RegisterScreen } from '../screens/auth/RegisterScreen';
 import { VerifyEmailScreen } from '../screens/auth/VerifyEmailScreen';
@@ -16,6 +16,23 @@ export const AuthNavigator: React.FC = () => {
     }
     setCurrentStep('VERIFY');
   };
+
+  useEffect(() => {
+    const onBackPress = () => {
+      if (currentStep === 'VERIFY') {
+        setCurrentStep('REGISTER');
+        return true;
+      }
+      if (currentStep === 'REGISTER') {
+        setCurrentStep('LOGIN');
+        return true;
+      }
+      return false;
+    };
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => subscription.remove();
+  }, [currentStep]);
 
   return (
     <View style={{ flex: 1 }}>
@@ -36,6 +53,7 @@ export const AuthNavigator: React.FC = () => {
       {currentStep === 'VERIFY' && (
         <VerifyEmailScreen
           initialEmail={verifyEmail}
+          onNavigateBack={() => setCurrentStep('REGISTER')}
           onNavigateLogin={() => setCurrentStep('LOGIN')}
         />
       )}

@@ -174,14 +174,6 @@ export const ProfileScreen: React.FC = () => {
 
           <View style={styles.divider} />
 
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Practical Batch</Text>
-            <Text style={styles.infoValue}>
-              {studentProfile?.batch_name ||
-                (typeof studentProfile?.batch === 'object' && studentProfile?.batch?.name) ||
-                'All Batches'}
-            </Text>
-          </View>
         </Card>
       </View>
 

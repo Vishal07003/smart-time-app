@@ -25,6 +25,7 @@ interface AuthContextType {
   isInitializingAuth: boolean;
   isAuthenticated: boolean;
   login: (identifier: string, password: string) => Promise<void>;
+  completeSession: (user: User, tokens: { access: string; refresh: string }) => Promise<void>;
   logout: () => Promise<void>;
   completeProfile: (data: CompleteProfileData) => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -38,6 +39,7 @@ const AuthContext = createContext<AuthContextType>({
   isInitializingAuth: true,
   isAuthenticated: false,
   login: async () => {},
+  completeSession: async () => {},
   logout: async () => {},
   completeProfile: async () => {},
   refreshProfile: async () => {},
@@ -121,8 +123,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setIsProfileCompleted(cachedIsDone);
           }
 
-          // Source of truth: Fetch student academic profile details via GET /api/v1/students/me/
-          try {
+          // Only fetch student academic profile when the authenticated user is a STUDENT.
+          // Calling GET /api/v1/students/me/ for TEACHER/STAFF correctly returns HTTP 403.
+          if (savedUser.role !== 'STUDENT') {
+            setStudentProfile(null);
+            setIsProfileCompleted(false);
+          } else try {
             const profileRes = await authApi.getStudentProfile();
             const student = profileRes.student || null;
 
@@ -204,31 +210,69 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [user, isLoading]);
 
+  const hydrateStudentProfile = async (loggedUser: User) => {
+    if (loggedUser.role !== 'STUDENT') {
+      setStudentProfile(null);
+      setIsProfileCompleted(false);
+      await storage.setStudentProfile(null);
+      await storage.setProfileCompleted(false);
+      return;
+    }
+
+    let student: StudentProfile | null = null;
+    let profileConfirmedMissing = false;
+    try {
+      const profileRes = await authApi.getStudentProfile();
+      student = profileRes.student || null;
+      if (student) {
+        setStudentProfile(student);
+        await storage.setStudentProfile(student);
+        if (student.user) {
+          setUser(student.user);
+          await storage.setUser(student.user);
+        }
+      } else {
+        profileConfirmedMissing = true;
+        setStudentProfile(null);
+        await storage.setStudentProfile(null);
+      }
+    } catch (e: any) {
+      if (e?.status === 404) {
+        profileConfirmedMissing = true;
+        setStudentProfile(null);
+        await storage.setStudentProfile(null);
+      } else {
+        console.warn('Student profile lookup failed (keeping authenticated):', e?.status || 'network');
+      }
+    }
+
+    if (student) {
+      const isDone = checkProfileCompleteness(student);
+      setIsProfileCompleted(isDone);
+      await storage.setProfileCompleted(isDone);
+    } else if (profileConfirmedMissing) {
+      setIsProfileCompleted(false);
+      await storage.setProfileCompleted(false);
+    } else {
+      setIsProfileCompleted(true);
+    }
+  };
+
   const login = async (identifier: string, password: string) => {
     const res = await authApi.login(identifier, password);
     const loggedUser = res.user;
     setUser(loggedUser);
+    await hydrateStudentProfile(loggedUser);
+  };
 
-
-    let student: StudentProfile | null = null;
-    try {
-      const profileRes = await authApi.getStudentProfile();
-      student = profileRes.student || null;
-      setStudentProfile(student);
-      if (student) {
-        await storage.setStudentProfile(student);
-      } else {
-        await storage.setStudentProfile(null);
-      }
-    } catch (e: any) {
-      student = null;
-      setStudentProfile(null);
-      await storage.setStudentProfile(null);
-    }
-
-    const isDone = checkProfileCompleteness(student);
-    setIsProfileCompleted(isDone);
-    await storage.setProfileCompleted(isDone);
+  const completeSession = async (
+    loggedUser: User,
+    tokens: { access: string; refresh: string }
+  ) => {
+    await storage.saveTokens(tokens);
+    await storage.setUser(loggedUser);
+    setUser(loggedUser);
+    await hydrateStudentProfile(loggedUser);
   };
 
   const completeProfile = async (data: CompleteProfileData) => {
@@ -237,7 +281,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       roll_number: data.roll_number,
       student_code: data.student_code,
       division: data.division,
-      batch: data.batch || null,
       admission_year: data.admission_year,
       first_name: data.first_name,
       last_name: data.last_name,
@@ -249,8 +292,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const res = await authApi.updateStudentProfile(payload);
       updatedProfile = res.student;
     } else {
-      const res = await authApi.createStudentProfile(payload);
-      updatedProfile = res.student;
+      try {
+        const res = await authApi.createStudentProfile(payload);
+        updatedProfile = res.student;
+      } catch (err: any) {
+        const msg = String(err?.message || '').toLowerCase();
+        // If backend reports profile already exists (e.g. Staff-created or stale client state),
+        // fetch and adopt the existing profile instead of failing with a raw duplicate error.
+        if (msg.includes('already exists')) {
+          const existingRes = await authApi.getStudentProfile();
+          if (existingRes.success && existingRes.student) {
+            updatedProfile = existingRes.student;
+          } else {
+            throw err;
+          }
+        } else {
+          throw err;
+        }
+      }
     }
 
     // Update local user and studentProfile state immediately
@@ -299,6 +358,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isInitializingAuth,
         isAuthenticated: !!user,
         login,
+        completeSession,
         logout,
         completeProfile,
         refreshProfile,

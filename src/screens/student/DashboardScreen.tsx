@@ -73,13 +73,6 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     studentProfile?.division_name ||
     (typeof studentProfile?.division === 'object' && studentProfile?.division?.name) ||
     'Class';
-  const batchName =
-    studentProfile?.batch_name
-      ? ` • Batch ${studentProfile.batch_name}`
-      : typeof studentProfile?.batch === 'object' && studentProfile?.batch?.name
-      ? ` • Batch ${studentProfile.batch.name}`
-      : '';
-
   if (loading && !refreshing) {
     return (
       <View style={styles.centerContainer}>
@@ -116,7 +109,6 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           </Text>
           <Text style={styles.divisionBadge}>
             {divisionName}
-            {batchName}
           </Text>
         </View>
 

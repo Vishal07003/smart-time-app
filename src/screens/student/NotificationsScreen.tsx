@@ -8,7 +8,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Card } from '../../components/UIComponents';
+import { Bell } from 'lucide-react-native';
+import { AppHeader, Card, EmptyState } from '../../components/UIComponents';
 import { notificationService } from '../../services/notificationService';
 import { timetableService } from '../../services/timetableService';
 import { NotificationItem } from '../../types';
@@ -101,21 +102,18 @@ export const NotificationsScreen: React.FC<NotificationsScreenProps> = ({
   return (
     <View style={styles.container}>
       {/* Top Header */}
-      <View style={styles.headerBar}>
-        <TouchableOpacity style={styles.backButton} onPress={onBack}>
-          <Text style={styles.backButtonText}>← Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Notifications</Text>
-        <View style={styles.badgeContainer}>
-          {unreadCount > 0 ? (
+      <AppHeader
+        title="Notifications"
+        showBack
+        onBack={onBack}
+        rightAction={
+          unreadCount > 0 ? (
             <View style={styles.unreadBadge}>
               <Text style={styles.unreadBadgeText}>{unreadCount}</Text>
             </View>
-          ) : (
-            <View style={{ width: 24 }} />
-          )}
-        </View>
-      </View>
+          ) : undefined
+        }
+      />
 
       {/* Content */}
       {loading && !refreshing ? (
@@ -204,13 +202,11 @@ export const NotificationsScreen: React.FC<NotificationsScreenProps> = ({
               );
             })
           ) : (
-            <Card style={styles.emptyCard}>
-              <Text style={styles.emptyIcon}>🔔</Text>
-              <Text style={styles.emptyTitle}>All Caught Up!</Text>
-              <Text style={styles.emptySubtitle}>
-                You have no notifications or timetable updates right now.
-              </Text>
-            </Card>
+            <EmptyState
+              icon={<Bell size={24} color={COLORS.textMuted} />}
+              title="All Caught Up"
+              message="You have no notifications or timetable updates right now."
+            />
           )}
         </ScrollView>
       )}

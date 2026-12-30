@@ -35,7 +35,7 @@ type StudentTab =
   | 'SLOT_DETAIL';
 
 export const AppNavigator: React.FC = () => {
-  const { isAuthenticated, isProfileCompleted, isLoading, isInitializingAuth, user, logout } = useAuth();
+  const { isAuthenticated, isProfileCompleted, isLoading, isInitializingAuth, user, studentProfile, logout } = useAuth();
   const [currentTab, setCurrentTab] = useState<StudentTab>('DASHBOARD');
   const [previousTab, setPreviousTab] = useState<StudentTab>('DASHBOARD');
   const [selectedSlot, setSelectedSlot] = useState<TimetableSlotInfo | null>(null);
@@ -227,12 +227,15 @@ export const AppNavigator: React.FC = () => {
   }
 
   // Single-point controlled check:
-  // If student profile is incomplete, render CompleteProfileScreen ONCE.
-  // After submit, isProfileCompleted becomes true and onComplete resets tab to DASHBOARD.
-  if (!isProfileCompleted) {
+  // Only show CompleteProfileScreen when the student genuinely has no StudentProfile record.
+  // If studentProfile.id already exists on the server, never trap them on CompleteProfileScreen.
+  if (!isProfileCompleted && !studentProfile?.id) {
     return (
       <View style={[styles.mainContainer, { paddingTop: insets.top }]}>
-        <CompleteProfileScreen onComplete={() => setCurrentTab('DASHBOARD')} />
+        <CompleteProfileScreen
+          onBack={logout}
+          onComplete={() => setCurrentTab('DASHBOARD')}
+        />
       </View>
     );
   }
