@@ -42,25 +42,35 @@ export const authApi = {
     username: string,
     email: string,
     password: string,
-    confirmPassword: string
+    confirmPassword: string,
+    fullName?: string
   ): Promise<RegisterResponse> {
+    const body: Record<string, string> = {
+      username,
+      email,
+      password,
+      confirm_password: confirmPassword,
+    };
+    if (fullName && fullName.trim()) {
+      body.full_name = fullName.trim();
+    }
     return apiClient<RegisterResponse>('/api/v1/auth/student-register/', {
       method: 'POST',
       requiresAuth: false,
-      body: JSON.stringify({
-        username,
-        email,
-        password,
-        confirm_password: confirmPassword,
-      }),
+      body: JSON.stringify(body),
     });
   },
 
   /**
    * Verify student email using 6-digit OTP
    */
-  async verifyEmail(email: string, otp: string): Promise<BaseApiResponse> {
-    return apiClient<BaseApiResponse>('/api/v1/auth/student-verify-email/', {
+  async verifyEmail(
+    email: string,
+    otp: string
+  ): Promise<BaseApiResponse & { user?: User; tokens?: { access: string; refresh: string } }> {
+    const data = await apiClient<
+      BaseApiResponse & { user?: User; tokens?: { access: string; refresh: string } }
+    >('/api/v1/auth/student-verify-email/', {
       method: 'POST',
       requiresAuth: false,
       body: JSON.stringify({
@@ -68,6 +78,15 @@ export const authApi = {
         otp,
       }),
     });
+
+    if (data.tokens) {
+      await storage.saveTokens(data.tokens);
+    }
+    if (data.user) {
+      await storage.setUser(data.user);
+    }
+
+    return data;
   },
 
   /**
