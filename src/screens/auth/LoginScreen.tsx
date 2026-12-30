@@ -12,7 +12,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton, AppText, AppTextInput } from '../../components/DesignSystem';
-import { AlertModal, ConfirmationModal } from '../../components/UIComponents';
+import { showError } from '../../components/Toast';
+import { ConfirmationModal } from '../../components/UIComponents';
 import { useAuth } from '../../services/AuthContext';
 import { Colors, Radius, Spacing } from '../../theme/tokens';
 
@@ -34,23 +35,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [identifierError, setIdentifierError] = useState('');
   const [passwordError, setPasswordError] = useState('');
 
-  const [alertConfig, setAlertConfig] = useState<{
-    visible: boolean;
-    title: string;
-    message: string;
-    type: 'success' | 'error' | 'info';
-  }>({
-    visible: false,
-    title: '',
-    message: '',
-    type: 'info',
-  });
-
   const [showVerifyPrompt, setShowVerifyPrompt] = useState(false);
-
-  const showToast = (title: string, message: string, type: 'success' | 'error' | 'info') => {
-    setAlertConfig({ visible: true, title, message, type });
-  };
 
   const handleLogin = async () => {
     if (loading) return;
@@ -80,7 +65,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       if (msg.toLowerCase().includes('verify your email')) {
         setShowVerifyPrompt(true);
       } else {
-        showToast('Sign In Failed', msg, 'error');
+        showError(msg, 'Sign In Failed');
       }
     } finally {
       setLoading(false);
@@ -108,10 +93,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 </AppText>
               </View>
               <AppText variant="heading" style={styles.brandTitle}>
-                SMART-TIME AI
+                Welcome Back
               </AppText>
               <AppText variant="body" color={Colors.textSecondary} style={styles.brandSubtitle}>
-                Sign in to access your academic schedule
+                Sign in to access your SMART-TIME AI schedule
               </AppText>
             </View>
 
@@ -162,11 +147,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
               <View style={styles.registerRow}>
                 <AppText variant="body" color={Colors.textSecondary}>
-                  New student?{' '}
+                  Don't have an account?{' '}
                 </AppText>
                 <TouchableOpacity onPress={onNavigateRegister} accessibilityRole="button">
                   <AppText variant="body" color={Colors.primary} style={styles.linkText}>
-                    Create account
+                    Create Account
                   </AppText>
                 </TouchableOpacity>
               </View>
@@ -174,14 +159,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           </ScrollView>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
-
-      <AlertModal
-        visible={alertConfig.visible}
-        title={alertConfig.title}
-        message={alertConfig.message}
-        type={alertConfig.type}
-        onClose={() => setAlertConfig(prev => ({ ...prev, visible: false }))}
-      />
 
       <ConfirmationModal
         visible={showVerifyPrompt}

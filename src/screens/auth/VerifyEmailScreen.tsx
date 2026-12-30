@@ -19,11 +19,24 @@ import {
   AppTextInput,
   StepIndicator,
 } from '../../components/DesignSystem';
-import { AlertModal } from '../../components/UIComponents';
+import { showError, showInfo, showSuccess } from '../../components/Toast';
 import { useAuth } from '../../services/AuthContext';
 import { Colors, Spacing } from '../../theme/tokens';
 
 const REGISTRATION_STEPS = ['Account', 'Verify Email'];
+
+function maskEmail(raw: string): string {
+  const trimmed = raw.trim();
+  const atIndex = trimmed.indexOf('@');
+  if (atIndex <= 1) return trimmed;
+  const local = trimmed.slice(0, atIndex);
+  const domain = trimmed.slice(atIndex);
+  const maskedLocal =
+    local.length <= 2
+      ? `${local[0]}*`
+      : `${local[0]}${'*'.repeat(Math.min(4, local.length - 2))}${local[local.length - 1]}`;
+  return `${maskedLocal}${domain}`;
+}
 
 interface VerifyEmailScreenProps {
   initialEmail?: string;
@@ -42,14 +55,6 @@ export const VerifyEmailScreen: React.FC<VerifyEmailScreenProps> = ({
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
-  const [alertConfig, setAlertConfig] = useState<{
-    visible: boolean;
-    title: string;
-    message: string;
-    buttonText?: string;
-    type: 'success' | 'error' | 'info';
-    onClose?: () => void;
-  }>({ visible: false, title: '', message: '', type: 'info' });
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -62,12 +67,7 @@ export const VerifyEmailScreen: React.FC<VerifyEmailScreenProps> = ({
     Keyboard.dismiss();
 
     if (!email.trim() || otp.trim().length < 6) {
-      setAlertConfig({
-        visible: true,
-        title: 'Invalid Code',
-        message: 'Enter your email and the 6-digit verification code.',
-        type: 'error',
-      });
+      showError('Enter your email and the 6-digit verification code.', 'Invalid Code');
       return;
     }
 
@@ -75,25 +75,14 @@ export const VerifyEmailScreen: React.FC<VerifyEmailScreenProps> = ({
       setLoading(true);
       const res = await authApi.verifyEmail(email.trim(), otp.trim());
       if (res.tokens && res.user) {
+        showSuccess('Email verified successfully.');
         await completeSession(res.user, res.tokens);
         return;
       }
-      setAlertConfig({
-        visible: true,
-        title: 'Email Verified',
-        message:
-          res.message || 'Your email is verified. Sign in to complete your academic profile.',
-        buttonText: 'Sign In',
-        type: 'success',
-        onClose: onNavigateLogin,
-      });
+      showSuccess(res.message || 'Your email is verified. Please sign in.');
+      onNavigateLogin();
     } catch (err: any) {
-      setAlertConfig({
-        visible: true,
-        title: 'Verification Failed',
-        message: err?.message || 'Invalid or expired verification code.',
-        type: 'error',
-      });
+      showError(err?.message || 'Invalid or expired verification code.', 'Verification Failed');
     } finally {
       setLoading(false);
     }
@@ -102,12 +91,7 @@ export const VerifyEmailScreen: React.FC<VerifyEmailScreenProps> = ({
   const handleResend = async () => {
     if (resending || cooldown > 0) return;
     if (!email.trim()) {
-      setAlertConfig({
-        visible: true,
-        title: 'Email Required',
-        message: 'Enter your registered email address first.',
-        type: 'error',
-      });
+      showError('Enter your registered email address first.', 'Email Required');
       return;
     }
 
@@ -115,19 +99,9 @@ export const VerifyEmailScreen: React.FC<VerifyEmailScreenProps> = ({
       setResending(true);
       const res = await authApi.resendOtp(email.trim());
       setCooldown(60);
-      setAlertConfig({
-        visible: true,
-        title: 'Code Sent',
-        message: res.message || 'A new 6-digit code was sent to your email.',
-        type: 'info',
-      });
+      showInfo(res.message || 'A new 6-digit code was sent to your email.', 'Code Sent');
     } catch (err: any) {
-      setAlertConfig({
-        visible: true,
-        title: 'Resend Failed',
-        message: err?.message || 'Could not resend verification code.',
-        type: 'error',
-      });
+      showError(err?.message || 'Could not resend verification code.', 'Resend Failed');
     } finally {
       setResending(false);
     }
@@ -157,7 +131,7 @@ export const VerifyEmailScreen: React.FC<VerifyEmailScreenProps> = ({
             </AppText>
             <AppText variant="body" color={Colors.textSecondary} style={styles.subtitle}>
               {email.trim()
-                ? `Enter the 6-digit code sent to ${email.trim()}.`
+                ? `Enter the 6-digit code sent to ${maskEmail(email)}.`
                 : 'Enter the 6-digit code sent to your email address.'}
             </AppText>
 
@@ -209,19 +183,6 @@ export const VerifyEmailScreen: React.FC<VerifyEmailScreenProps> = ({
           </ScrollView>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
-
-      <AlertModal
-        visible={alertConfig.visible}
-        title={alertConfig.title}
-        message={alertConfig.message}
-        buttonText={alertConfig.buttonText}
-        type={alertConfig.type}
-        onClose={() => {
-          const cb = alertConfig.onClose;
-          setAlertConfig(prev => ({ ...prev, visible: false, onClose: undefined }));
-          if (cb) cb();
-        }}
-      />
     </SafeAreaView>
   );
 };

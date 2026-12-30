@@ -19,7 +19,7 @@ import {
   AppTextInput,
   StepIndicator,
 } from '../../components/DesignSystem';
-import { AlertModal } from '../../components/UIComponents';
+import { showError, showSuccess } from '../../components/Toast';
 import { Colors, Spacing } from '../../theme/tokens';
 
 const REGISTRATION_STEPS = ['Account', 'Verify Email'];
@@ -110,34 +110,17 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [alertConfig, setAlertConfig] = useState<{
-    visible: boolean;
-    title: string;
-    message: string;
-    type: 'success' | 'error' | 'info';
-    onClose?: () => void;
-  }>({ visible: false, title: '', message: '', type: 'info' });
 
   const handleRegister = async () => {
     if (loading) return;
     Keyboard.dismiss();
 
     if (!username.trim() || !email.trim() || !password || !confirmPassword) {
-      setAlertConfig({
-        visible: true,
-        title: 'Missing Fields',
-        message: 'Please fill in all registration fields.',
-        type: 'error',
-      });
+      showError('Please fill in all registration fields.', 'Missing Fields');
       return;
     }
     if (password !== confirmPassword) {
-      setAlertConfig({
-        visible: true,
-        title: 'Password Mismatch',
-        message: 'Passwords do not match.',
-        type: 'error',
-      });
+      showError('Passwords do not match.', 'Password Mismatch');
       return;
     }
 
@@ -150,20 +133,10 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
         confirmPassword,
         fullName.trim() || undefined
       );
-      setAlertConfig({
-        visible: true,
-        title: 'Verification Code Sent',
-        message: `We sent a 6-digit OTP to ${email.trim()}. Verify your email to activate your account.`,
-        type: 'success',
-        onClose: () => onNavigateVerify(email.trim()),
-      });
+      showSuccess(`Verification code sent to ${email.trim()}.`, 'Code Sent');
+      onNavigateVerify(email.trim());
     } catch (err: any) {
-      setAlertConfig({
-        visible: true,
-        title: 'Registration Failed',
-        message: err?.message || 'Registration failed. Please check your inputs.',
-        type: 'error',
-      });
+      showError(err?.message || 'Registration failed. Please check your inputs.', 'Registration Failed');
     } finally {
       setLoading(false);
     }
@@ -331,18 +304,6 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
           </ScrollView>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
-
-      <AlertModal
-        visible={alertConfig.visible}
-        title={alertConfig.title}
-        message={alertConfig.message}
-        type={alertConfig.type}
-        onClose={() => {
-          const cb = alertConfig.onClose;
-          setAlertConfig(prev => ({ ...prev, visible: false, onClose: undefined }));
-          if (cb) cb();
-        }}
-      />
     </SafeAreaView>
   );
 };
