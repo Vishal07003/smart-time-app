@@ -11,7 +11,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppButton, AppText, AppTextInput } from '../../components/DesignSystem';
+import { AuthHeader } from '../../components/AuthHeader';
+import { AppButton, AppCard, AppText, AppTextInput } from '../../components/DesignSystem';
 import { showError } from '../../components/Toast';
 import { ConfirmationModal } from '../../components/UIComponents';
 import { useAuth } from '../../services/AuthContext';
@@ -85,23 +86,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {/* Brand & Heading */}
-            <View style={styles.brandBlock}>
-              <View style={styles.logoMark}>
-                <AppText variant="sectionHeading" color={Colors.surface} style={styles.logoText}>
-                  ST
-                </AppText>
-              </View>
-              <AppText variant="heading" style={styles.brandTitle}>
-                Welcome Back
-              </AppText>
-              <AppText variant="body" color={Colors.textSecondary} style={styles.brandSubtitle}>
-                Sign in to access your SMART-TIME AI schedule
-              </AppText>
-            </View>
+            <AuthHeader
+              activeTab="LOGIN"
+              onSelectLogin={() => {}}
+              onSelectRegister={onNavigateRegister}
+            />
 
-            {/* Form */}
-            <View style={styles.form}>
+            {/* Form Card */}
+            <AppCard style={styles.formCard}>
+              <AppText variant="sectionHeading" style={styles.cardTitle}>
+                Welcome back
+              </AppText>
+              <AppText variant="helper" color={Colors.textSecondary} style={styles.cardSubtitle}>
+                Sign in with your account credentials to continue.
+              </AppText>
+
               <AppTextInput
                 label="Username or Email"
                 value={identifier}
@@ -139,23 +138,26 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               />
 
               <AppButton
-                label="Sign In"
+                label="Login"
                 onPress={handleLogin}
                 loading={loading}
                 style={styles.submitBtn}
               />
+            </AppCard>
 
-              <View style={styles.registerRow}>
-                <AppText variant="body" color={Colors.textSecondary}>
-                  Don't have an account?{' '}
+            <View style={styles.registerRow}>
+              <AppText variant="helper" color={Colors.textSecondary}>
+                Don't have an account?{' '}
+              </AppText>
+              <TouchableOpacity onPress={onNavigateRegister} accessibilityRole="button">
+                <AppText variant="helper" color={Colors.primary} style={styles.linkText}>
+                  Register
                 </AppText>
-                <TouchableOpacity onPress={onNavigateRegister} accessibilityRole="button">
-                  <AppText variant="body" color={Colors.primary} style={styles.linkText}>
-                    Create Account
-                  </AppText>
-                </TouchableOpacity>
-              </View>
+              </TouchableOpacity>
             </View>
+            <AppText variant="caption" color={Colors.textMuted} style={styles.footerBrand}>
+              SMART-TIME AI • Student App
+            </AppText>
           </ScrollView>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
@@ -190,47 +192,29 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xxxl,
     justifyContent: 'center',
   },
-  brandBlock: {
-    alignItems: 'center',
-    marginBottom: Spacing.xxxl + Spacing.sm,
+  formCard: {
+    padding: Spacing.xl,
   },
-  logoMark: {
-    width: 64,
-    height: 64,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing.lg,
+  cardTitle: {
+    marginBottom: Spacing.xs,
   },
-  logoText: {
-    letterSpacing: 1,
-  },
-  brandTitle: {
-    textAlign: 'center',
-    marginBottom: Spacing.sm,
-  },
-  brandSubtitle: {
-    textAlign: 'center',
-    paddingHorizontal: Spacing.sm,
-  },
-  form: {
-    width: '100%',
-  },
-  toggleBtn: {
-    paddingHorizontal: Spacing.xs,
-    paddingVertical: Spacing.xs,
+  cardSubtitle: {
+    marginBottom: Spacing.xl,
   },
   submitBtn: {
-    marginTop: Spacing.sm,
+    marginTop: Spacing.xs,
   },
   registerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: Spacing.xxl,
+    marginTop: Spacing.xl,
   },
   linkText: {
-    fontWeight: '600',
+    fontWeight: '700',
+  },
+  footerBrand: {
+    textAlign: 'center',
+    marginTop: Spacing.md,
   },
 });

@@ -12,12 +12,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { authApi } from '../../api/auth';
-import { BackButton } from '../../components/BackButton';
+import { AuthHeader } from '../../components/AuthHeader';
 import {
   AppButton,
+  AppCard,
   AppText,
   AppTextInput,
-  StepIndicator,
 } from '../../components/DesignSystem';
 import { showError, showSuccess } from '../../components/Toast';
 import { Colors, Spacing } from '../../theme/tokens';
@@ -168,18 +168,19 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
               scrollOffsetRef.current = e.nativeEvent.contentOffset.y;
             }}
           >
-            <View style={styles.backNav}>
-              <BackButton onPress={onNavigateLogin} />
-            </View>
+            <AuthHeader
+              activeTab="REGISTER"
+              onSelectLogin={onNavigateLogin}
+              onSelectRegister={() => {}}
+            />
 
-            <StepIndicator steps={REGISTRATION_STEPS} currentStep={1} />
-
-            <AppText variant="heading" style={styles.title}>
-              Create Student Account
-            </AppText>
-            <AppText variant="body" color={Colors.textSecondary} style={styles.subtitle}>
-              Register with your email to receive a 6-digit verification code.
-            </AppText>
+            <AppCard style={styles.formCard}>
+              <AppText variant="sectionHeading" style={styles.title}>
+                Create student account
+              </AppText>
+              <AppText variant="helper" color={Colors.textSecondary} style={styles.subtitle}>
+                Register with your details and verify your email via OTP.
+              </AppText>
 
             <View
               onLayout={e => {
@@ -285,22 +286,26 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
             </View>
 
             <AppButton
-              label="Continue to Email Verification"
+              label="Register"
               onPress={handleRegister}
               loading={loading}
               style={styles.submitBtn}
             />
+            </AppCard>
 
             <View style={styles.footerRow}>
-              <AppText variant="body" color={Colors.textSecondary}>
+              <AppText variant="helper" color={Colors.textSecondary}>
                 Already have an account?{' '}
               </AppText>
               <TouchableOpacity onPress={onNavigateLogin} accessibilityRole="button">
-                <AppText variant="body" color={Colors.primary} style={styles.linkText}>
-                  Sign In
+                <AppText variant="helper" color={Colors.primary} style={styles.linkText}>
+                  Login
                 </AppText>
               </TouchableOpacity>
             </View>
+            <AppText variant="caption" color={Colors.textMuted} style={styles.footerBrand}>
+              SMART-TIME AI • Student App
+            </AppText>
           </ScrollView>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
@@ -317,19 +322,21 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.lg,
     paddingBottom: Spacing.xxxl,
   },
-  backNav: {
-    alignSelf: 'flex-start',
-    paddingVertical: Spacing.sm,
-    marginBottom: Spacing.md,
+  formCard: {
+    padding: Spacing.xl,
   },
-  title: { marginBottom: Spacing.sm },
-  subtitle: { marginBottom: Spacing.xxl },
-  submitBtn: { marginTop: Spacing.sm },
+  title: { marginBottom: Spacing.xs },
+  subtitle: { marginBottom: Spacing.xl },
+  submitBtn: { marginTop: Spacing.xs },
   footerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: Spacing.xl,
   },
-  linkText: { fontWeight: '600' },
+  linkText: { fontWeight: '700' },
+  footerBrand: {
+    textAlign: 'center',
+    marginTop: Spacing.md,
+  },
 });
