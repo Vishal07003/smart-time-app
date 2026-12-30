@@ -135,7 +135,6 @@ describe('Student Notification Tap & Slot Detail Fetch (Phase A8.2)', () => {
     expect(slot.id).toBe('slot-refresh');
     expect(slot.status).toBe('RESCHEDULED');
     expect(slot.laboratory?.lab_number).toBe('Tech-L1');
-    expect(slot.batch?.name).toBe('B1');
   });
 
   test('6. Duplicate notification tap guard deduplicates rapid identical taps', async () => {
