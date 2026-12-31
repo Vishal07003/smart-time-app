@@ -33,7 +33,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   onSelectSlot,
   onOpenNotifications,
 }) => {
-  const { user, studentProfile } = useAuth();
+  const { user, studentProfile, refreshProfile } = useAuth();
   const [dashboard, setDashboard] = useState<StudentDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -54,6 +54,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 
   useEffect(() => {
     fetchDashboard();
+    if (!studentProfile?.division_name) {
+      refreshProfile();
+    }
     const unsubscribe = notificationService.onNotificationReceived(() => {
       fetchDashboard();
     });
@@ -64,6 +67,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 
   const onRefresh = () => {
     setRefreshing(true);
+    refreshProfile();
     fetchDashboard();
   };
 
@@ -132,9 +136,45 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     );
   }
 
-  const todayClasses = dashboard?.today?.classes || [];
-  const currentClass = dashboard?.today?.current?.[0] || dashboard?.summary?.current_class || null;
-  const upcomingClass = dashboard?.today?.upcoming?.[0] || null;
+  const toMinutes = (timeStr?: string): number | null => {
+    if (!timeStr) return null;
+    const parts = timeStr.split(':').map(Number);
+    if (parts.length < 2 || parts.some(Number.isNaN)) return null;
+    return parts[0] * 60 + parts[1];
+  };
+
+  const todayClasses = [...(dashboard?.today?.classes || [])].sort((a, b) =>
+    (a.start_time || '').localeCompare(b.start_time || '')
+  );
+
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+  const localCurrent =
+    todayClasses.find(slot => {
+      const s = toMinutes(slot.start_time);
+      const e = toMinutes(slot.end_time);
+      return s !== null && e !== null && s <= nowMinutes && nowMinutes < e;
+    }) || null;
+
+  const currentClass =
+    dashboard?.today?.current?.[0] ||
+    dashboard?.summary?.current_class ||
+    localCurrent ||
+    null;
+
+  const localUpcoming =
+    todayClasses.find(slot => {
+      if (currentClass && slot.id === currentClass.id) return false;
+      const s = toMinutes(slot.start_time);
+      return s !== null && s > nowMinutes;
+    }) || null;
+
+  const upcomingClass =
+    dashboard?.today?.upcoming?.find(s => !currentClass || s.id !== currentClass.id) ||
+    localUpcoming ||
+    null;
+
   const unreadCount = dashboard?.notifications?.unread_count || 0;
 
   return (
