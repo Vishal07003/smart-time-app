@@ -98,6 +98,27 @@ export const timetableService = {
     });
   },
 
+  async markAllNotificationsRead(): Promise<{ updated: number }> {
+    return apiClient<{ updated: number }>('/api/v1/notifications/mark-all-read/', {
+      method: 'POST',
+      requiresAuth: true,
+    });
+  },
+
+  async deleteNotification(notificationId: string): Promise<void> {
+    await apiClient(`/api/v1/notifications/${encodeURIComponent(notificationId)}/`, {
+      method: 'DELETE',
+      requiresAuth: true,
+    });
+  },
+
+  async clearAllNotifications(): Promise<{ deleted: number }> {
+    return apiClient<{ deleted: number }>('/api/v1/notifications/clear-all/', {
+      method: 'DELETE',
+      requiresAuth: true,
+    });
+  },
+
   /**
    * Fetch all notifications for the current authenticated student
    */
