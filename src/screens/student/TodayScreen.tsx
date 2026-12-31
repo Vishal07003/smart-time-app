@@ -12,7 +12,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { AppButton, AppCard, AppText, LoadingIndicator } from '../../components/DesignSystem';
+import { AppButton, AppCard, AppText } from '../../components/DesignSystem';
+import { TimetableListSkeleton } from '../../components/Skeleton';
 import { useAuth } from '../../services/AuthContext';
 import { notificationService } from '../../services/notificationService';
 import { timetableService } from '../../services/timetableService';
@@ -98,11 +99,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onSelectSlot }) => {
     '';
 
   if (loading && !refreshing) {
-    return (
-      <View style={styles.center}>
-        <LoadingIndicator label="Loading today's timetable..." />
-      </View>
-    );
+    return <TimetableListSkeleton />;
   }
 
   if (error && !dashboard) {

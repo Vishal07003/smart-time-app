@@ -14,7 +14,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { AppButton, AppCard, AppText, LoadingIndicator } from '../../components/DesignSystem';
+import { AppButton, AppCard, AppText } from '../../components/DesignSystem';
+import { DashboardSkeleton } from '../../components/Skeleton';
 import { useAuth } from '../../services/AuthContext';
 import { notificationService } from '../../services/notificationService';
 import { timetableService } from '../../services/timetableService';
@@ -112,11 +113,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const subtitleParts = [programName, semesterLabel, divisionName ? `Div ${divisionName}` : ''].filter(Boolean);
 
   if (loading && !refreshing) {
-    return (
-      <View style={styles.center}>
-        <LoadingIndicator label="Loading your academic schedule..." />
-      </View>
-    );
+    return <DashboardSkeleton />;
   }
 
   if (error && !dashboard) {

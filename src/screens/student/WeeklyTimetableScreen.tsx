@@ -12,7 +12,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { AppButton, AppCard, AppText, LoadingIndicator } from '../../components/DesignSystem';
+import { AppButton, AppCard, AppText } from '../../components/DesignSystem';
+import { TimetableListSkeleton } from '../../components/Skeleton';
 import { useAuth } from '../../services/AuthContext';
 import { notificationService } from '../../services/notificationService';
 import { timetableService } from '../../services/timetableService';
@@ -100,11 +101,7 @@ export const WeeklyTimetableScreen: React.FC<WeeklyTimetableScreenProps> = ({
     '';
 
   if (loading && !refreshing) {
-    return (
-      <View style={styles.center}>
-        <LoadingIndicator label="Loading weekly timetable..." />
-      </View>
-    );
+    return <TimetableListSkeleton />;
   }
 
   if (error && !dashboard) {
