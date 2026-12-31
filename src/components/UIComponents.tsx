@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Modal,
   StyleProp,
   StyleSheet,
   Text,
@@ -338,32 +339,40 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   if (!visible) return null;
 
   return (
-    <View style={modalStyles.overlay}>
-      <View style={modalStyles.container}>
-        <Text style={modalStyles.title}>{title}</Text>
-        <Text style={modalStyles.message}>{message}</Text>
-        <View style={modalStyles.actionsRow}>
-          <TouchableOpacity
-            style={[modalStyles.button, modalStyles.cancelButton, { flex: 1 }]}
-            onPress={onCancel}
-            activeOpacity={0.7}
-          >
-            <Text style={modalStyles.cancelText}>{cancelText}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              modalStyles.button,
-              isDestructive ? modalStyles.dangerButton : modalStyles.confirmButton,
-              { flex: 1 },
-            ]}
-            onPress={onConfirm}
-            activeOpacity={0.7}
-          >
-            <Text style={modalStyles.confirmText}>{confirmText}</Text>
-          </TouchableOpacity>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={onCancel}
+    >
+      <View style={modalStyles.overlay}>
+        <View style={modalStyles.container}>
+          <Text style={modalStyles.title}>{title}</Text>
+          <Text style={modalStyles.message}>{message}</Text>
+          <View style={modalStyles.actionsRow}>
+            <TouchableOpacity
+              style={[modalStyles.button, modalStyles.cancelButton, { flex: 1 }]}
+              onPress={onCancel}
+              activeOpacity={0.7}
+            >
+              <Text style={modalStyles.cancelText}>{cancelText}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                modalStyles.button,
+                isDestructive ? modalStyles.dangerButton : modalStyles.confirmButton,
+                { flex: 1 },
+              ]}
+              onPress={onConfirm}
+              activeOpacity={0.7}
+            >
+              <Text style={modalStyles.confirmText}>{confirmText}</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
-    </View>
+    </Modal>
   );
 };
 
