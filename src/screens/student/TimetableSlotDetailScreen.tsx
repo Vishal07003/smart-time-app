@@ -1,355 +1,189 @@
+import { Clock, Hourglass, MapPin, UserRound } from 'lucide-react-native';
 import React from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { AppHeader, Badge, Card } from '../../components/UIComponents';
-import { RescheduledClassItem, TimetableSlotInfo } from '../../types';
-import { COLORS } from '../../utils/constants';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { BackButton } from '../../components/BackButton';
+import { AppCard, AppText } from '../../components/DesignSystem';
+import { Colors, Radius, Spacing } from '../../theme/tokens';
+import { TimetableSlotInfo } from '../../types';
 
 interface TimetableSlotDetailScreenProps {
   slot: TimetableSlotInfo;
-  rescheduledInfo?: RescheduledClassItem | null;
   onBack: () => void;
+}
+
+function formatDuration(start?: string, end?: string): string {
+  if (!start || !end) return '—';
+  const parse = (t: string) => {
+    const parts = t.split(':').map(Number);
+    if (parts.length < 2 || parts.some(Number.isNaN)) return null;
+    return parts[0] * 60 + parts[1];
+  };
+  const s = parse(start);
+  const e = parse(end);
+  if (s === null || e === null || e <= s) return '—';
+  const mins = e - s;
+  if (mins % 60 === 0) {
+    const hrs = mins / 60;
+    return hrs === 1 ? '1 hr' : `${hrs} hrs`;
+  }
+  const hrs = Math.floor(mins / 60);
+  const rem = mins % 60;
+  return hrs > 0 ? `${hrs} hr ${rem} min` : `${rem} min`;
 }
 
 export const TimetableSlotDetailScreen: React.FC<TimetableSlotDetailScreenProps> = ({
   slot,
-  rescheduledInfo,
   onBack,
 }) => {
-  const isRescheduled =
-    slot.status === 'RESCHEDULED' || Boolean(rescheduledInfo);
-  const sessionType = (slot.session_type || 'THEORY').toUpperCase() as any;
+  const room =
+    slot.laboratory?.name ||
+    slot.laboratory?.lab_number ||
+    slot.classroom?.name ||
+    slot.classroom?.room_number ||
+    'TBA';
 
-  const roomLocation = slot.classroom
-    ? `${slot.classroom.building || 'Building'} - Room ${slot.classroom.room_number || slot.classroom.name}`
-    : slot.laboratory
-    ? `${slot.laboratory.building || 'Building'} - Lab ${slot.laboratory.lab_number || slot.laboratory.name}`
-    : 'Not Assigned';
-
-  const divisionText = slot.division?.name || 'Assigned Division';
+  const duration = formatDuration(slot.start_time, slot.end_time);
 
   return (
-    <View style={styles.container}>
-      {/* Header Bar */}
-      <AppHeader title="Slot Details" showBack onBack={onBack} />
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Header */}
+      <View style={styles.header}>
+        <BackButton onPress={onBack} />
+        <AppText variant="sectionHeading" style={styles.headerTitle}>
+          Class Detail
+        </AppText>
+      </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Status & Type Bar */}
-        <View style={styles.badgesRow}>
-          <Badge label={sessionType} type={sessionType} />
-          {isRescheduled && (
-            <View style={{ marginLeft: 8 }}>
-              <Badge label="RESCHEDULED" type="RESCHEDULED" />
-            </View>
-          )}
-          <View style={styles.statusBadge}>
-            <Text style={styles.statusBadgeText}>
-              {slot.status || 'SCHEDULED'}
-            </Text>
+      {/* Subject Card */}
+      <AppCard style={styles.subjectCard}>
+        <View style={styles.subjectTopRow}>
+          <AppText variant="caption" color={Colors.textSecondary} style={styles.subjectCode}>
+            {slot.subject?.code || 'CLASS'}
+          </AppText>
+          <View style={styles.typeBadge}>
+            <AppText variant="caption" color={Colors.primary} style={styles.typeBadgeText}>
+              {slot.session_type || 'Class'}
+            </AppText>
           </View>
         </View>
+        <AppText variant="heading" style={styles.subjectName}>
+          {slot.subject?.name || 'Scheduled Class'}
+        </AppText>
+      </AppCard>
 
-        {/* Primary Class Card */}
-        <Card style={styles.mainCard}>
-          <Text style={styles.subjectName}>
-            {slot.subject?.name || 'Class / Session'}
-          </Text>
-          {slot.subject?.code && (
-            <Text style={styles.subjectCode}>{slot.subject.code}</Text>
-          )}
-
-          <View style={styles.timeHighlight}>
-            <Text style={styles.timeIcon}>🕒</Text>
-            <View>
-              <Text style={styles.dayText}>{slot.day}</Text>
-              <Text style={styles.timeRange}>
-                {slot.start_time} - {slot.end_time}
-              </Text>
-            </View>
+      {/* Class Information Card */}
+      <AppCard style={styles.infoCard}>
+        <View style={styles.infoRow}>
+          <View style={styles.infoLeft}>
+            <Clock size={18} color={Colors.textSecondary} strokeWidth={2} />
+            <AppText variant="body" color={Colors.textSecondary}>
+              Time
+            </AppText>
           </View>
-        </Card>
+          <AppText variant="body" color={Colors.textPrimary} style={styles.infoValue}>
+            {slot.start_time} – {slot.end_time}
+          </AppText>
+        </View>
 
-        {/* Reschedule Alert Card (if rescheduled) */}
-        {isRescheduled && (
-          <Card style={styles.rescheduledCard}>
-            <View style={styles.rescheduledHeader}>
-              <Text style={styles.rescheduledIcon}>⚠️</Text>
-              <Text style={styles.rescheduledTitle}>Class Rescheduled</Text>
-            </View>
-            <Text style={styles.rescheduledDesc}>
-              This class has been rescheduled by academic administration.
-            </Text>
+        <View style={styles.divider} />
 
-            {rescheduledInfo ? (
-              <View style={styles.rescheduledDetails}>
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>New Schedule:</Text>
-                  <Text style={styles.detailValue}>
-                    {rescheduledInfo.new_day} ({rescheduledInfo.new_start_time} -{' '}
-                    {rescheduledInfo.new_end_time})
-                  </Text>
-                </View>
-                {rescheduledInfo.new_room && (
-                  <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>New Venue:</Text>
-                    <Text style={styles.detailValue}>{rescheduledInfo.new_room}</Text>
-                  </View>
-                )}
-                {rescheduledInfo.new_teacher_name && (
-                  <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Substitute Faculty:</Text>
-                    <Text style={styles.detailValue}>
-                      {rescheduledInfo.new_teacher_name}
-                    </Text>
-                  </View>
-                )}
-                {rescheduledInfo.reason && (
-                  <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Reason:</Text>
-                    <Text style={styles.detailValue}>{rescheduledInfo.reason}</Text>
-                  </View>
-                )}
-              </View>
-            ) : (
-              <Text style={styles.rescheduledDescMuted}>
-                Please check the latest updates on the dashboard or notifications for the newly allocated slot.
-              </Text>
-            )}
-          </Card>
-        )}
-
-        {/* Session Details */}
-        <Text style={styles.sectionHeader}>Session Information</Text>
-        <Card style={styles.infoCard}>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Teacher / Instructor</Text>
-            <Text style={styles.infoValue}>
-              {slot.teacher_name || 'Assigned Faculty'}
-            </Text>
+        <View style={styles.infoRow}>
+          <View style={styles.infoLeft}>
+            <Hourglass size={18} color={Colors.textSecondary} strokeWidth={2} />
+            <AppText variant="body" color={Colors.textSecondary}>
+              Duration
+            </AppText>
           </View>
+          <AppText variant="body" color={Colors.textPrimary} style={styles.infoValue}>
+            {duration}
+          </AppText>
+        </View>
 
-          <View style={styles.divider} />
+        <View style={styles.divider} />
 
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Location / Venue</Text>
-            <Text style={styles.infoValue}>{roomLocation}</Text>
+        <View style={styles.infoRow}>
+          <View style={styles.infoLeft}>
+            <MapPin size={18} color={Colors.textSecondary} strokeWidth={2} />
+            <AppText variant="body" color={Colors.textSecondary}>
+              Room / Lab
+            </AppText>
           </View>
+          <AppText variant="body" color={Colors.textPrimary} style={styles.infoValue}>
+            {room}
+          </AppText>
+        </View>
 
-          <View style={styles.divider} />
+        <View style={styles.divider} />
 
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Division</Text>
-            <Text style={styles.infoValue}>{divisionText}</Text>
+        <View style={styles.infoRow}>
+          <View style={styles.infoLeft}>
+            <UserRound size={18} color={Colors.textSecondary} strokeWidth={2} />
+            <AppText variant="body" color={Colors.textSecondary}>
+              Teacher
+            </AppText>
           </View>
-
-          <View style={styles.divider} />
-
-          <View style={styles.divider} />
-
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Session Type</Text>
-            <Text style={styles.infoValue}>{slot.session_type || 'Lecture'}</Text>
-          </View>
-
-          {slot.timetable?.academic_year && (
-            <>
-              <View style={styles.divider} />
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Academic Year</Text>
-                <Text style={styles.infoValue}>
-                  {slot.timetable.academic_year} (v{slot.timetable.version})
-                </Text>
-              </View>
-            </>
-          )}
-        </Card>
-      </ScrollView>
-    </View>
+          <AppText variant="body" color={Colors.textPrimary} style={styles.infoValue}>
+            {slot.teacher_name || 'Faculty TBA'}
+          </AppText>
+        </View>
+      </AppCard>
+    </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
+  container: { flex: 1, backgroundColor: Colors.background },
+  content: {
+    paddingHorizontal: Spacing.screenHorizontal,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.xxxl,
   },
-  headerBar: {
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    marginBottom: Spacing.xl,
+  },
+  headerTitle: { flex: 1 },
+  subjectCard: {
+    padding: Spacing.xl,
+    marginBottom: Spacing.lg,
+  },
+  subjectTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.cardBorder,
-    backgroundColor: COLORS.cardBg,
+    marginBottom: Spacing.sm,
   },
-  backButton: {
-    paddingVertical: 6,
-    paddingHorizontal: 8,
+  subjectCode: { fontWeight: '600', letterSpacing: 0.4 },
+  typeBadge: {
+    backgroundColor: Colors.primarySoft,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: Radius.sm,
   },
-  backButtonText: {
-    color: COLORS.primaryLight,
-    fontWeight: '700',
-    fontSize: 15,
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  scrollContent: {
-    padding: 20,
-    paddingBottom: 40,
-  },
-  badgesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  statusBadge: {
-    backgroundColor: '#F1F5F9',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    marginLeft: 8,
-  },
-  statusBadgeText: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-  },
-  mainCard: {
-    padding: 20,
-    marginBottom: 20,
-    borderLeftWidth: 4,
-    borderLeftColor: COLORS.primaryLight,
-  },
-  subjectName: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: COLORS.textPrimary,
-    lineHeight: 28,
-  },
-  subjectCode: {
-    fontSize: 14,
-    color: COLORS.primaryLight,
-    fontWeight: '700',
-    marginTop: 4,
-  },
-  timeHighlight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F1F5F9',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    padding: 12,
-    marginTop: 16,
-  },
-  timeIcon: {
-    fontSize: 24,
-    marginRight: 12,
-  },
-  dayText: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-  },
-  timeRange: {
-    color: COLORS.textPrimary,
-    fontSize: 16,
-    fontWeight: '700',
-    marginTop: 2,
-  },
-  rescheduledCard: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FEE2E2',
-    marginBottom: 20,
-    padding: 16,
-  },
-  rescheduledHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  rescheduledIcon: {
-    fontSize: 18,
-    marginRight: 8,
-  },
-  rescheduledTitle: {
-    color: COLORS.danger,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  rescheduledDesc: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    marginBottom: 12,
-  },
-  rescheduledDescMuted: {
-    color: COLORS.textMuted,
-    fontSize: 12,
-    fontStyle: 'italic',
-  },
-  rescheduledDetails: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#FEE2E2',
-    borderRadius: 10,
-    padding: 12,
-  },
-  detailRow: {
-    marginVertical: 4,
-  },
-  detailLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  detailValue: {
-    color: COLORS.textPrimary,
-    fontSize: 13,
-    fontWeight: '700',
-    marginTop: 2,
-  },
-  sectionHeader: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginBottom: 10,
-  },
-  infoCard: {
-    padding: 16,
-  },
+  typeBadgeText: { fontWeight: '700' },
+  subjectName: { lineHeight: 34 },
+  infoCard: { padding: Spacing.lg },
   infoRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 10,
+    justifyContent: 'space-between',
+    paddingVertical: Spacing.md,
+    gap: Spacing.md,
   },
-  infoLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-    fontWeight: '500',
+  infoLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
   },
-  infoValue: {
-    color: COLORS.textPrimary,
-    fontSize: 14,
-    fontWeight: '700',
-    maxWidth: '55%',
-    textAlign: 'right',
-  },
+  infoValue: { fontWeight: '600', textAlign: 'right', flexShrink: 1 },
   divider: {
     height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: Colors.border,
   },
 });
