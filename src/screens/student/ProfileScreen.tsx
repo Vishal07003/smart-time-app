@@ -36,6 +36,12 @@ export const ProfileScreen: React.FC = () => {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   useEffect(() => {
+    if (!studentProfile?.division_name) {
+      refreshProfile();
+    }
+  }, []);
+
+  useEffect(() => {
     if (!editing) {
       setFirstName(user?.first_name || '');
       setLastName(user?.last_name || '');
