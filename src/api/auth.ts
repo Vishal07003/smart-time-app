@@ -232,6 +232,17 @@ export const authApi = {
   },
 
   /**
+   * Request a password reset email (generic anti-enumeration response)
+   */
+  async forgotPassword(email: string): Promise<BaseApiResponse> {
+    return apiClient<BaseApiResponse>('/api/v1/auth/forgot-password/', {
+      method: 'POST',
+      requiresAuth: false,
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  /**
    * Logout user and invalidate refresh token
    */
   async logout(): Promise<void> {
