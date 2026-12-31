@@ -1,16 +1,30 @@
-import React, { useState } from 'react';
+import {
+  BookOpen,
+  Calendar,
+  LogOut,
+  Mail,
+  Pencil,
+  Phone,
+  UserRound,
+} from 'lucide-react-native';
+import React, { useEffect, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { authApi } from '../../api/auth';
-import { AlertModal, Button, Card, ConfirmationModal } from '../../components/UIComponents';
+import {
+  AppButton,
+  AppCard,
+  AppText,
+  AppTextInput,
+} from '../../components/DesignSystem';
+import { showError, showSuccess } from '../../components/Toast';
+import { ConfirmationModal } from '../../components/UIComponents';
 import { useAuth } from '../../services/AuthContext';
-import { COLORS } from '../../utils/constants';
+import { Colors, Radius, Sizes, Spacing } from '../../theme/tokens';
 
 export const ProfileScreen: React.FC = () => {
   const { user, studentProfile, logout, refreshProfile } = useAuth();
@@ -19,9 +33,9 @@ export const ProfileScreen: React.FC = () => {
   const [lastName, setLastName] = useState(user?.last_name || '');
   const [phone, setPhone] = useState(user?.phone || '');
   const [saving, setSaving] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
-  // Sync form inputs with updated user profile
-  React.useEffect(() => {
+  useEffect(() => {
     if (!editing) {
       setFirstName(user?.first_name || '');
       setLastName(user?.last_name || '');
@@ -29,19 +43,41 @@ export const ProfileScreen: React.FC = () => {
     }
   }, [user, editing]);
 
-  // In-app modal states
-  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
-  const [alertState, setAlertState] = useState<{
-    visible: boolean;
-    title: string;
-    message: string;
-    type: 'success' | 'error' | 'info';
-  }>({
-    visible: false,
-    title: '',
-    message: '',
-    type: 'info',
-  });
+  const fullName = user?.first_name
+    ? `${user.first_name} ${user.last_name || ''}`.trim()
+    : user?.username || 'Student';
+
+  const initials = fullName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(p => p[0]?.toUpperCase() || '')
+    .join('');
+
+  const divisionObj =
+    studentProfile?.division && typeof studentProfile.division === 'object'
+      ? studentProfile.division
+      : null;
+
+  const programName =
+    studentProfile?.program_name ||
+    (divisionObj as any)?.program_name ||
+    '';
+
+  const semesterLabel = studentProfile?.semester_number
+    ? `Semester ${studentProfile.semester_number}`
+    : (divisionObj as any)?.semester_number
+    ? `Semester ${(divisionObj as any).semester_number}`
+    : '';
+
+  const divisionName = studentProfile?.division_name || divisionObj?.name || '';
+  const rollNumber = studentProfile?.roll_number || '';
+  const hasPlacement = Boolean(programName || semesterLabel || divisionName);
+
+  const subtitleParts = [
+    programName,
+    semesterLabel,
+    divisionName ? `Div ${divisionName}` : '',
+  ].filter(Boolean);
 
   const handleStartEdit = () => {
     setFirstName(user?.first_name || '');
@@ -64,366 +100,311 @@ export const ProfileScreen: React.FC = () => {
       const trimmedLast = lastName.trim();
       const trimmedPhone = phone.trim() || undefined;
 
-      // 1. Update personal details on /api/v1/auth/me/
-      try {
-        await authApi.updateMe({
-          first_name: trimmedFirst,
-          last_name: trimmedLast,
-          phone: trimmedPhone,
-        });
-      } catch (authErr) {
-        console.log('Update /api/v1/auth/me/ fallback:', authErr);
-      }
-
-      // 2. Update student details on /api/v1/students/me/
-      await authApi.updateStudentProfile({
+      await authApi.updateMe({
         first_name: trimmedFirst,
         last_name: trimmedLast,
         phone: trimmedPhone,
       });
 
-      // 3. Refresh profile and user context
+      if (studentProfile?.id) {
+        await authApi.updateStudentProfile({
+          first_name: trimmedFirst,
+          last_name: trimmedLast,
+          phone: trimmedPhone,
+        });
+      }
+
       await refreshProfile();
       setEditing(false);
-      setAlertState({
-        visible: true,
-        title: 'Profile Updated',
-        message: 'Your personal details have been updated successfully.',
-        type: 'success',
-      });
-    } catch (e: any) {
-      setAlertState({
-        visible: true,
-        title: 'Update Failed',
-        message: e.message || 'Could not update profile details.',
-        type: 'error',
-      });
+      showSuccess('Profile updated successfully.');
+    } catch (err: any) {
+      showError(err?.message || 'Could not update profile.', 'Update Failed');
     } finally {
       setSaving(false);
     }
   };
 
-  const handleLogout = () => {
-    setShowLogoutConfirm(true);
-  };
-
-  const displayName = user?.first_name
-    ? `${user.first_name} ${user.last_name || ''}`
-    : user?.username || 'Student';
-
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
-      {/* Profile Header */}
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
+      {/* Header */}
       <View style={styles.header}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{displayName.charAt(0).toUpperCase()}</Text>
+        <View style={styles.headerLeft}>
+          <View style={styles.avatar}>
+            <AppText variant="title" color={Colors.primary} style={styles.avatarText}>
+              {initials || 'ST'}
+            </AppText>
+          </View>
+          <View style={styles.headerMeta}>
+            <AppText variant="title" numberOfLines={1}>
+              {fullName}
+            </AppText>
+            <AppText variant="caption" color={Colors.textSecondary} numberOfLines={1}>
+              {subtitleParts.length > 0 ? subtitleParts.join(' • ') : 'Academic placement pending'}
+            </AppText>
+          </View>
         </View>
-        <Text style={styles.name}>{displayName}</Text>
-        <Text style={styles.roleTag}>STUDENT</Text>
-        <Text style={styles.email}>{user?.email}</Text>
+        {!editing ? (
+          <TouchableOpacity
+            onPress={handleStartEdit}
+            activeOpacity={0.8}
+            style={styles.editPill}
+          >
+            <Pencil size={14} color={Colors.primary} strokeWidth={2} />
+            <AppText variant="caption" color={Colors.primary} style={styles.editPillText}>
+              Edit Profile
+            </AppText>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
-      {/* Academic Details Card */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Academic Information</Text>
-        <Card style={styles.infoCard}>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Student Code</Text>
-            <Text style={styles.infoValue}>{studentProfile?.student_code || 'N/A'}</Text>
-          </View>
-
-          <View style={styles.divider} />
-
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Roll Number</Text>
-            <Text style={styles.infoValue}>{studentProfile?.roll_number || 'N/A'}</Text>
-          </View>
-
-          <View style={styles.divider} />
-
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Program</Text>
-            <Text style={styles.infoValue}>
-              {studentProfile?.program_name || studentProfile?.program_code || 'N/A'}
-            </Text>
-          </View>
-
-          <View style={styles.divider} />
-
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Semester</Text>
-            <Text style={styles.infoValue}>
-              {studentProfile?.semester_number
-                ? `Semester ${studentProfile.semester_number}`
-                : studentProfile?.current_semester
-                ? `Semester ${studentProfile.current_semester}`
-                : 'N/A'}
-            </Text>
-          </View>
-
-          <View style={styles.divider} />
-
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Division</Text>
-            <Text style={styles.infoValue}>
-              {studentProfile?.division_name ||
-                (typeof studentProfile?.division === 'object' && studentProfile?.division?.name) ||
-                'N/A'}
-            </Text>
-          </View>
-
-          <View style={styles.divider} />
-
-        </Card>
-      </View>
-
-      {/* Personal Info & Edit */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Personal Details</Text>
-          {!editing ? (
-            <TouchableOpacity onPress={handleStartEdit} activeOpacity={0.7}>
-              <Text style={styles.editBtnText}>Edit</Text>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity onPress={handleCancelEdit} activeOpacity={0.7}>
-              <Text style={styles.cancelBtnText}>Cancel</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        <Card style={styles.infoCard}>
-          {editing ? (
-            <View>
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>First Name</Text>
-                <TextInput
-                  style={styles.input}
-                  value={firstName}
-                  onChangeText={setFirstName}
-                  placeholder="First name"
-                  placeholderTextColor={COLORS.textMuted}
-                />
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Last Name</Text>
-                <TextInput
-                  style={styles.input}
-                  value={lastName}
-                  onChangeText={setLastName}
-                  placeholder="Last name"
-                  placeholderTextColor={COLORS.textMuted}
-                />
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Phone (10 digits)</Text>
-                <TextInput
-                  style={styles.input}
-                  value={phone}
-                  onChangeText={setPhone}
-                  placeholder="e.g. 9876543210"
-                  placeholderTextColor={COLORS.textMuted}
-                  keyboardType="phone-pad"
-                />
-              </View>
-
-              <Button title="Save Profile" onPress={handleSave} loading={saving} />
+      {/* Academic Details Card (Read-only, Staff-managed) */}
+      <AppText variant="label" color={Colors.textSecondary} style={styles.sectionLabel}>
+        Academic Details
+      </AppText>
+      <View style={styles.academicCard}>
+        {hasPlacement ? (
+          <>
+            <AppText variant="caption" color={Colors.textSecondary} style={styles.academicLabel}>
+              Program
+            </AppText>
+            <AppText variant="title" style={styles.academicTitle}>
+              {programName || 'Assigned Program'}
+            </AppText>
+            <View style={styles.pillRow}>
+              {semesterLabel ? (
+                <View style={styles.infoPill}>
+                  <Calendar size={14} color={Colors.primary} strokeWidth={2} />
+                  <AppText variant="caption" color={Colors.textPrimary} style={styles.infoPillText}>
+                    {semesterLabel}
+                  </AppText>
+                </View>
+              ) : null}
+              {divisionName ? (
+                <View style={styles.infoPill}>
+                  <BookOpen size={14} color={Colors.primary} strokeWidth={2} />
+                  <AppText variant="caption" color={Colors.textPrimary} style={styles.infoPillText}>
+                    Division {divisionName}
+                  </AppText>
+                </View>
+              ) : null}
+              {rollNumber ? (
+                <View style={styles.infoPill}>
+                  <UserRound size={14} color={Colors.primary} strokeWidth={2} />
+                  <AppText variant="caption" color={Colors.textPrimary} style={styles.infoPillText}>
+                    Roll {rollNumber}
+                  </AppText>
+                </View>
+              ) : null}
             </View>
-          ) : (
-            <View>
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Username</Text>
-                <Text style={styles.infoValue}>@{user?.username}</Text>
-              </View>
-
-              <View style={styles.divider} />
-
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Full Name</Text>
-                <Text style={styles.infoValue}>
-                  {user?.first_name || user?.last_name
-                    ? `${user.first_name || ''} ${user.last_name || ''}`.trim()
-                    : 'Not configured'}
-                </Text>
-              </View>
-
-              <View style={styles.divider} />
-
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Phone</Text>
-                <Text style={styles.infoValue}>{user?.phone || 'Not configured'}</Text>
-              </View>
-
-              <View style={styles.divider} />
-
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Email Status</Text>
-                <Text style={[styles.infoValue, { color: COLORS.success }]}>
-                  {user?.email_verified ? '✓ Verified' : 'Unverified'}
-                </Text>
-              </View>
-            </View>
-          )}
-        </Card>
+          </>
+        ) : (
+          <View>
+            <AppText variant="label" color={Colors.textPrimary} style={styles.academicTitle}>
+              Academic placement pending
+            </AppText>
+            <AppText variant="helper" color={Colors.textSecondary}>
+              Program, semester, division, and roll number are assigned by your college staff.
+            </AppText>
+          </View>
+        )}
       </View>
 
-      {/* Logout button */}
-      <View style={styles.logoutSection}>
-        <Button
-          title="Sign Out"
-          variant="danger"
-          onPress={handleLogout}
-        />
-      </View>
+      {/* Contact / Personal Information */}
+      <AppText variant="label" color={Colors.textSecondary} style={styles.sectionLabel}>
+        {editing ? 'Edit Personal Details' : 'Contact'}
+      </AppText>
 
-      {/* Confirmation Modal for Logout */}
+      {editing ? (
+        <AppCard style={styles.card}>
+          <AppTextInput
+            label="First Name"
+            value={firstName}
+            onChangeText={setFirstName}
+            placeholder="First name"
+            autoCapitalize="words"
+          />
+          <AppTextInput
+            label="Last Name"
+            value={lastName}
+            onChangeText={setLastName}
+            placeholder="Last name"
+            autoCapitalize="words"
+          />
+          <AppTextInput
+            label="Phone Number"
+            value={phone}
+            onChangeText={setPhone}
+            placeholder="Phone number"
+            keyboardType="phone-pad"
+          />
+          <View style={styles.editActions}>
+            <AppButton
+              label="Cancel"
+              variant="secondary"
+              onPress={handleCancelEdit}
+              style={styles.actionBtn}
+            />
+            <AppButton
+              label="Save Changes"
+              onPress={handleSave}
+              loading={saving}
+              style={styles.actionBtn}
+            />
+          </View>
+        </AppCard>
+      ) : (
+        <AppCard style={styles.card}>
+          <View style={styles.infoRow}>
+            <Mail size={18} color={Colors.textSecondary} strokeWidth={2} />
+            <AppText variant="caption" color={Colors.textSecondary} style={styles.infoKey}>
+              Email
+            </AppText>
+            <AppText variant="body" color={Colors.textPrimary} style={styles.infoVal} numberOfLines={1}>
+              {user?.email || 'Not provided'}
+            </AppText>
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.infoRow}>
+            <Phone size={18} color={Colors.textSecondary} strokeWidth={2} />
+            <AppText variant="caption" color={Colors.textSecondary} style={styles.infoKey}>
+              Phone
+            </AppText>
+            <AppText variant="body" color={Colors.textPrimary} style={styles.infoVal} numberOfLines={1}>
+              {user?.phone || 'Not provided'}
+            </AppText>
+          </View>
+        </AppCard>
+      )}
+
+      {/* Log Out */}
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPress={() => setShowLogoutConfirm(true)}
+        style={styles.logoutBtn}
+      >
+        <LogOut size={18} color={Colors.error} strokeWidth={2} />
+        <AppText variant="label" color={Colors.error} style={styles.logoutText}>
+          Log Out
+        </AppText>
+      </TouchableOpacity>
+
       <ConfirmationModal
         visible={showLogoutConfirm}
-        title="Sign Out"
-        message="Are you sure you want to log out of SMART-TIME?"
+        title="Log Out"
+        message="Are you sure you want to log out of SMART-TIME AI?"
         confirmText="Log Out"
         cancelText="Cancel"
-        isDestructive
         onConfirm={async () => {
           setShowLogoutConfirm(false);
           await logout();
         }}
         onCancel={() => setShowLogoutConfirm(false)}
       />
-
-      {/* Alert Modal for updates/errors */}
-      <AlertModal
-        visible={alertState.visible}
-        title={alertState.title}
-        message={alertState.message}
-        type={alertState.type}
-        onClose={() => setAlertState(prev => ({ ...prev, visible: false }))}
-      />
     </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  scrollContent: {
-    padding: 20,
-    paddingBottom: 100,
+  container: { flex: 1, backgroundColor: Colors.background },
+  content: {
+    paddingHorizontal: Spacing.screenHorizontal,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.xxxl,
   },
   header: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 24,
-    marginTop: 8,
+    justifyContent: 'space-between',
+    marginBottom: Spacing.xl,
+    gap: Spacing.sm,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    flex: 1,
   },
   avatar: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: COLORS.primary,
+    width: 52,
+    height: 52,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
-    borderWidth: 3,
-    borderColor: COLORS.primaryLight,
+    borderWidth: Sizes.borderWidth,
+    borderColor: Colors.border,
   },
-  avatarText: {
-    fontSize: 32,
-    fontWeight: '800',
-    color: '#FFF',
-  },
-  name: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: COLORS.textPrimary,
-  },
-  roleTag: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: COLORS.primaryLight,
-    backgroundColor: 'rgba(79, 70, 229, 0.2)',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 8,
-    marginTop: 6,
-    letterSpacing: 1,
-  },
-  email: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    marginTop: 6,
-  },
-  section: {
-    marginBottom: 20,
-  },
-  sectionHeader: {
+  avatarText: { fontWeight: '700' },
+  headerMeta: { flex: 1 },
+  editPill: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    gap: Spacing.xs,
+    backgroundColor: Colors.primarySoft,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.pill,
   },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginBottom: 10,
+  editPillText: { fontWeight: '600' },
+  sectionLabel: { marginBottom: Spacing.sm },
+  academicCard: {
+    backgroundColor: Colors.primarySoft,
+    borderRadius: Radius.lg,
+    borderWidth: Sizes.borderWidth,
+    borderColor: '#DDE2FA',
+    padding: Spacing.lg,
+    marginBottom: Spacing.xl,
   },
-  editBtnText: {
-    color: COLORS.primaryLight,
-    fontSize: 14,
-    fontWeight: '700',
+  academicLabel: { marginBottom: Spacing.xs },
+  academicTitle: { marginBottom: Spacing.sm },
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  infoPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    backgroundColor: Colors.surface,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs + 1,
+    borderRadius: Radius.sm,
+    borderWidth: Sizes.borderWidth,
+    borderColor: Colors.border,
   },
-  cancelBtnText: {
-    color: COLORS.danger,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  infoCard: {
-    padding: 16,
-  },
+  infoPillText: { fontWeight: '600' },
+  card: { padding: Spacing.lg, marginBottom: Spacing.xl },
   infoRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 10,
+    gap: Spacing.sm,
+    paddingVertical: Spacing.sm,
   },
-  infoLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  infoValue: {
-    color: COLORS.textPrimary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
+  infoKey: { width: 52 },
+  infoVal: { flex: 1, textAlign: 'right' },
   divider: {
     height: 1,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: Colors.border,
+    marginVertical: Spacing.xs,
   },
-  inputGroup: {
-    marginBottom: 14,
+  editActions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginTop: Spacing.xs,
   },
-  inputLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.textSecondary,
-    marginBottom: 6,
+  actionBtn: { flex: 1 },
+  logoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    height: Sizes.buttonHeight,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    borderWidth: Sizes.borderWidth,
+    borderColor: Colors.border,
   },
-  input: {
-    backgroundColor: COLORS.background,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: COLORS.inputBorder,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: COLORS.textPrimary,
-  },
-  logoutSection: {
-    marginTop: 10,
-  },
+  logoutText: { fontWeight: '600' },
 });
