@@ -1,3 +1,12 @@
+import {
+  Bell,
+  CalendarDays,
+  CalendarRange,
+  GraduationCap,
+  Home,
+  UserRound,
+  X,
+} from 'lucide-react-native';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -14,7 +23,6 @@ import { timetableService } from '../services/timetableService';
 import { AuthNavigator } from './AuthNavigator';
 import { TeacherNavigator } from './TeacherNavigator';
 
-import { CompleteProfileScreen } from '../screens/auth/CompleteProfileScreen';
 import { DashboardScreen } from '../screens/student/DashboardScreen';
 import { TodayScreen } from '../screens/student/TodayScreen';
 import { WeeklyTimetableScreen } from '../screens/student/WeeklyTimetableScreen';
@@ -23,6 +31,7 @@ import { NotificationsScreen } from '../screens/student/NotificationsScreen';
 import { TimetableSlotDetailScreen } from '../screens/student/TimetableSlotDetailScreen';
 import { ExamsResultsScreen } from '../screens/student/ExamsResultsScreen';
 import { TimetableSlotInfo } from '../types';
+import { Colors } from '../theme/tokens';
 import { COLORS } from '../utils/constants';
 
 type StudentTab =
@@ -35,7 +44,7 @@ type StudentTab =
   | 'SLOT_DETAIL';
 
 export const AppNavigator: React.FC = () => {
-  const { isAuthenticated, isProfileCompleted, isLoading, isInitializingAuth, user, studentProfile, logout } = useAuth();
+  const { isAuthenticated, isLoading, isInitializingAuth, user, logout } = useAuth();
   const [currentTab, setCurrentTab] = useState<StudentTab>('DASHBOARD');
   const [previousTab, setPreviousTab] = useState<StudentTab>('DASHBOARD');
   const [selectedSlot, setSelectedSlot] = useState<TimetableSlotInfo | null>(null);
@@ -226,20 +235,6 @@ export const AppNavigator: React.FC = () => {
     );
   }
 
-  // Single-point controlled check:
-  // Only show CompleteProfileScreen when the student genuinely has no StudentProfile record.
-  // If studentProfile.id already exists on the server, never trap them on CompleteProfileScreen.
-  if (!isProfileCompleted && !studentProfile?.id) {
-    return (
-      <View style={[styles.mainContainer, { paddingTop: insets.top }]}>
-        <CompleteProfileScreen
-          onBack={logout}
-          onComplete={() => setCurrentTab('DASHBOARD')}
-        />
-      </View>
-    );
-  }
-
   const showBottomBar =
     currentTab !== 'SLOT_DETAIL' && currentTab !== 'NOTIFICATIONS';
 
@@ -280,9 +275,11 @@ export const AppNavigator: React.FC = () => {
           style={styles.navItem}
           onPress={() => setCurrentTab('DASHBOARD')}
         >
-          <Text style={[styles.navIcon, currentTab === 'DASHBOARD' && styles.activeNavIcon]}>
-            🏠
-          </Text>
+          <Home
+            size={22}
+            color={currentTab === 'DASHBOARD' ? Colors.primary : Colors.textMuted}
+            strokeWidth={currentTab === 'DASHBOARD' ? 2.2 : 1.8}
+          />
           <Text style={[styles.navLabel, currentTab === 'DASHBOARD' && styles.activeNavLabel]}>
             Home
           </Text>
@@ -292,9 +289,11 @@ export const AppNavigator: React.FC = () => {
           style={styles.navItem}
           onPress={() => setCurrentTab('TODAY')}
         >
-          <Text style={[styles.navIcon, currentTab === 'TODAY' && styles.activeNavIcon]}>
-            📅
-          </Text>
+          <CalendarDays
+            size={22}
+            color={currentTab === 'TODAY' ? Colors.primary : Colors.textMuted}
+            strokeWidth={currentTab === 'TODAY' ? 2.2 : 1.8}
+          />
           <Text style={[styles.navLabel, currentTab === 'TODAY' && styles.activeNavLabel]}>
             Today
           </Text>
@@ -304,9 +303,11 @@ export const AppNavigator: React.FC = () => {
           style={styles.navItem}
           onPress={() => setCurrentTab('WEEKLY')}
         >
-          <Text style={[styles.navIcon, currentTab === 'WEEKLY' && styles.activeNavIcon]}>
-            🗓️
-          </Text>
+          <CalendarRange
+            size={22}
+            color={currentTab === 'WEEKLY' ? Colors.primary : Colors.textMuted}
+            strokeWidth={currentTab === 'WEEKLY' ? 2.2 : 1.8}
+          />
           <Text style={[styles.navLabel, currentTab === 'WEEKLY' && styles.activeNavLabel]}>
             Weekly
           </Text>
@@ -316,9 +317,11 @@ export const AppNavigator: React.FC = () => {
           style={styles.navItem}
           onPress={() => setCurrentTab('EXAMS')}
         >
-          <Text style={[styles.navIcon, currentTab === 'EXAMS' && styles.activeNavIcon]}>
-            🎓
-          </Text>
+          <GraduationCap
+            size={22}
+            color={currentTab === 'EXAMS' ? Colors.primary : Colors.textMuted}
+            strokeWidth={currentTab === 'EXAMS' ? 2.2 : 1.8}
+          />
           <Text style={[styles.navLabel, currentTab === 'EXAMS' && styles.activeNavLabel]}>
             Exams
           </Text>
@@ -328,9 +331,11 @@ export const AppNavigator: React.FC = () => {
           style={styles.navItem}
           onPress={() => setCurrentTab('PROFILE')}
         >
-          <Text style={[styles.navIcon, currentTab === 'PROFILE' && styles.activeNavIcon]}>
-            👤
-          </Text>
+          <UserRound
+            size={22}
+            color={currentTab === 'PROFILE' ? Colors.primary : Colors.textMuted}
+            strokeWidth={currentTab === 'PROFILE' ? 2.2 : 1.8}
+          />
           <Text style={[styles.navLabel, currentTab === 'PROFILE' && styles.activeNavLabel]}>
             Profile
           </Text>
@@ -352,7 +357,7 @@ export const AppNavigator: React.FC = () => {
           }}
         >
           <View style={styles.bannerIconContainer}>
-            <Text style={styles.bannerIcon}>🔔</Text>
+            <Bell size={18} color={Colors.primary} strokeWidth={2} />
           </View>
           <View style={styles.bannerTextContainer}>
             <Text style={styles.bannerTitle} numberOfLines={1}>
@@ -366,7 +371,7 @@ export const AppNavigator: React.FC = () => {
             style={styles.bannerCloseBtn}
             onPress={() => setInAppBanner({ visible: false, title: '', body: '' })}
           >
-            <Text style={styles.bannerCloseText}>✕</Text>
+            <X size={16} color={Colors.textMuted} strokeWidth={2} />
           </TouchableOpacity>
         </TouchableOpacity>
       )}

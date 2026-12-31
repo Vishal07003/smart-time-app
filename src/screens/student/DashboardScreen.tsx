@@ -1,24 +1,28 @@
+import {
+  Bell,
+  BookOpen,
+  Calendar,
+  ChevronRight,
+  Clock,
+  FileText,
+} from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SlotCard } from '../../components/SlotCard';
-import { Badge, Card } from '../../components/UIComponents';
-import { notificationService } from '../../services/notificationService';
+import { AppButton, AppCard, AppText, LoadingIndicator } from '../../components/DesignSystem';
 import { useAuth } from '../../services/AuthContext';
-
+import { notificationService } from '../../services/notificationService';
 import { timetableService } from '../../services/timetableService';
+import { Colors, Radius, Sizes, Spacing } from '../../theme/tokens';
 import { StudentDashboardData } from '../../types';
-import { COLORS } from '../../utils/constants';
 
 interface DashboardScreenProps {
-  onNavigateTab: (tab: 'DASHBOARD' | 'TODAY' | 'WEEKLY' | 'PROFILE') => void;
+  onNavigateTab: (tab: 'DASHBOARD' | 'TODAY' | 'WEEKLY' | 'EXAMS' | 'PROFILE') => void;
   onSelectSlot?: (slot: any) => void;
   onOpenNotifications?: () => void;
 }
@@ -40,7 +44,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       const data = await timetableService.getDashboardData();
       setDashboard(data);
     } catch (err: any) {
-      setError(err.message || 'Could not load dashboard data.');
+      setError(err?.message || 'Unable to load dashboard data.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -49,573 +53,528 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 
   useEffect(() => {
     fetchDashboard();
-
     const unsubscribe = notificationService.onNotificationReceived(() => {
       fetchDashboard();
     });
-
     return () => {
       unsubscribe();
     };
   }, []);
-
 
   const onRefresh = () => {
     setRefreshing(true);
     fetchDashboard();
   };
 
-  const displayName = user?.first_name
-    ? `${user.first_name} ${user.last_name || ''}`
+  const fullName = user?.first_name
+    ? `${user.first_name} ${user.last_name || ''}`.trim()
     : user?.username || 'Student';
+
+  const initials = fullName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(p => p[0]?.toUpperCase() || '')
+    .join('');
+
+  const divisionObj =
+    studentProfile?.division && typeof studentProfile.division === 'object'
+      ? studentProfile.division
+      : null;
+
+  const programName =
+    studentProfile?.program_name ||
+    (divisionObj as any)?.program_name ||
+    '';
+
+  const semesterLabel =
+    studentProfile?.semester_number
+      ? `Semester ${studentProfile.semester_number}`
+      : (divisionObj as any)?.semester_number
+      ? `Semester ${(divisionObj as any).semester_number}`
+      : '';
 
   const divisionName =
     studentProfile?.division_name ||
-    (typeof studentProfile?.division === 'object' && studentProfile?.division?.name) ||
-    'Class';
+    divisionObj?.name ||
+    '';
+
+  const getSlotTitle = (slot: any) =>
+    slot?.subject?.name || slot?.subject?.code || 'Scheduled Class';
+
+  const getSlotRoom = (slot: any) =>
+    slot?.laboratory?.name ||
+    slot?.laboratory?.lab_number ||
+    slot?.classroom?.name ||
+    slot?.classroom?.room_number ||
+    '';
+
+  const hasPlacement = Boolean(programName || semesterLabel || divisionName);
+  const subtitleParts = [programName, semesterLabel, divisionName ? `Div ${divisionName}` : ''].filter(Boolean);
+
   if (loading && !refreshing) {
     return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={COLORS.primaryLight} />
-        <Text style={styles.loadingText}>Fetching schedule & updates...</Text>
+      <View style={styles.center}>
+        <LoadingIndicator label="Loading your academic schedule..." />
       </View>
     );
   }
 
-  const currentClass = dashboard?.today?.current?.[0] || dashboard?.summary?.current_class;
-  const nextClasses = dashboard?.today?.upcoming || [];
-  const rescheduledClasses = dashboard?.rescheduled_classes || [];
-  const notifications = dashboard?.notifications?.items || [];
+  if (error && !dashboard) {
+    return (
+      <View style={styles.center}>
+        <AppCard style={styles.stateCard}>
+          <AppText variant="title" style={styles.stateTitle}>
+            Unable to load dashboard
+          </AppText>
+          <AppText variant="helper" color={Colors.textSecondary} style={styles.stateBody}>
+            {error}
+          </AppText>
+          <AppButton label="Retry" onPress={fetchDashboard} style={styles.retryBtn} />
+        </AppCard>
+      </View>
+    );
+  }
+
+  const todayClasses = dashboard?.today?.classes || [];
+  const currentClass = dashboard?.today?.current?.[0] || dashboard?.summary?.current_class || null;
+  const upcomingClass = dashboard?.today?.upcoming?.[0] || null;
+  const unreadCount = dashboard?.notifications?.unread_count || 0;
 
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={styles.scrollContent}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
           onRefresh={onRefresh}
-          tintColor={COLORS.primaryLight}
-          colors={[COLORS.primary]}
+          tintColor={Colors.primary}
+          colors={[Colors.primary]}
         />
       }
     >
-      {/* Top Greeting Header */}
+      {/* Header */}
       <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.welcomeGreeting}>HELLO,</Text>
-          <Text style={styles.userName} numberOfLines={1}>
-            {displayName}
-          </Text>
-          <Text style={styles.divisionBadge}>
-            {divisionName}
-          </Text>
+        <View style={styles.headerLeft}>
+          <View style={styles.avatar}>
+            <AppText variant="label" color={Colors.primary} style={styles.avatarText}>
+              {initials || 'ST'}
+            </AppText>
+          </View>
+          <View style={styles.headerMeta}>
+            <AppText variant="title" numberOfLines={1}>
+              {fullName}
+            </AppText>
+            <AppText variant="caption" color={Colors.textSecondary} numberOfLines={1}>
+              {subtitleParts.length > 0 ? subtitleParts.join(' • ') : 'Academic placement pending'}
+            </AppText>
+          </View>
         </View>
 
-        <View style={styles.headerActions}>
-          {onOpenNotifications && (
-            <TouchableOpacity
-              style={styles.bellButton}
-              onPress={onOpenNotifications}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.bellIcon}>🔔</Text>
-              {(dashboard?.notifications?.unread_count ?? 0) > 0 && (
-                <View style={styles.unreadBadgeDot}>
-                  <Text style={styles.unreadBadgeText}>
-                    {dashboard!.notifications.unread_count > 9
-                      ? '9+'
-                      : dashboard!.notifications.unread_count}
-                  </Text>
+        {onOpenNotifications ? (
+          <TouchableOpacity
+            onPress={onOpenNotifications}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel="Notifications"
+            style={styles.iconBtn}
+          >
+            <Bell size={20} color={Colors.textPrimary} strokeWidth={2} />
+            {unreadCount > 0 ? <View style={styles.unreadDot} /> : null}
+          </TouchableOpacity>
+        ) : null}
+      </View>
+
+      {/* Academic Information Card */}
+      <View style={styles.academicCard}>
+        {hasPlacement ? (
+          <>
+            <AppText variant="caption" color={Colors.textSecondary} style={styles.academicLabel}>
+              Academic Program
+            </AppText>
+            <AppText variant="title" color={Colors.textPrimary} style={styles.academicTitle}>
+              {programName || 'Assigned Program'}
+            </AppText>
+            <View style={styles.pillRow}>
+              {semesterLabel ? (
+                <View style={styles.infoPill}>
+                  <Calendar size={14} color={Colors.primary} strokeWidth={2} />
+                  <AppText variant="caption" color={Colors.textPrimary} style={styles.infoPillText}>
+                    {semesterLabel}
+                  </AppText>
                 </View>
-              )}
-            </TouchableOpacity>
-          )}
-
-          <TouchableOpacity
-            style={styles.avatarButton}
-            onPress={() => onNavigateTab('PROFILE')}
-          >
-            <Text style={styles.avatarText}>
-              {displayName.charAt(0).toUpperCase()}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {error ? (
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorText}>⚠️ {error}</Text>
-          <TouchableOpacity onPress={fetchDashboard} style={styles.retryBtn}>
-            <Text style={styles.retryBtnText}>Retry</Text>
-          </TouchableOpacity>
-        </View>
-      ) : null}
-
-      {/* Metrics Row */}
-      <View style={styles.metricsRow}>
-        <Card style={styles.metricCard}>
-          <Text style={styles.metricNumber}>
-            {dashboard?.summary?.today_classes_count ?? 0}
-          </Text>
-          <Text style={styles.metricLabel}>Today's Classes</Text>
-        </Card>
-
-        <Card style={styles.metricCard}>
-          <Text style={[styles.metricNumber, { color: COLORS.secondary }]}>
-            {dashboard?.summary?.upcoming_classes_count ?? 0}
-          </Text>
-          <Text style={styles.metricLabel}>Upcoming</Text>
-        </Card>
-
-        <Card style={styles.metricCard}>
-          <Text style={[styles.metricNumber, { color: COLORS.accent }]}>
-            {dashboard?.summary?.today_rescheduled_classes_count ?? 0}
-          </Text>
-          <Text style={styles.metricLabel}>Rescheduled</Text>
-        </Card>
-      </View>
-
-      {/* Current Live Class Section */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Current Class</Text>
-        </View>
-
-        {currentClass ? (
-          <SlotCard
-            slot={currentClass}
-            isCurrent
-            onPress={onSelectSlot ? () => onSelectSlot(currentClass) : undefined}
-          />
+              ) : null}
+              {divisionName ? (
+                <View style={styles.infoPill}>
+                  <BookOpen size={14} color={Colors.primary} strokeWidth={2} />
+                  <AppText variant="caption" color={Colors.textPrimary} style={styles.infoPillText}>
+                    Division {divisionName}
+                  </AppText>
+                </View>
+              ) : null}
+            </View>
+          </>
         ) : (
-          <Card style={styles.emptyCard}>
-            <Text style={styles.emptyIcon}>☕</Text>
-            <Text style={styles.emptyTitle}>No Class in Session Right Now</Text>
-            <Text style={styles.emptySubtitle}>
-              You have no active lecture or lab occurring at this time.
-            </Text>
-          </Card>
-        )}
-      </View>
-
-      {/* Next Upcoming Section */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Up Next Today</Text>
-          <TouchableOpacity onPress={() => onNavigateTab('TODAY')}>
-            <Text style={styles.seeAllText}>View All ({dashboard?.today?.classes?.length || 0})</Text>
-          </TouchableOpacity>
-        </View>
-
-        {nextClasses.length > 0 ? (
-          nextClasses.slice(0, 2).map(slot => (
-            <SlotCard
-              key={slot.id}
-              slot={slot}
-              onPress={onSelectSlot ? () => onSelectSlot(slot) : undefined}
-            />
-          ))
-        ) : (
-          <Card style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>No More Upcoming Classes Today</Text>
-            <Text style={styles.emptySubtitle}>
-              All scheduled lectures for today have completed.
-            </Text>
-          </Card>
-        )}
-      </View>
-
-      {/* Rescheduled Classes Alert */}
-      {rescheduledClasses.length > 0 && (
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Important Reschedules</Text>
-            <Badge label={`${rescheduledClasses.length} UPDATES`} type="RESCHEDULED" />
+          <View>
+            <AppText variant="label" color={Colors.textPrimary} style={styles.academicTitle}>
+              Academic placement not assigned yet
+            </AppText>
+            <AppText variant="helper" color={Colors.textSecondary}>
+              Your program, semester, and division will appear here once assigned by your college staff.
+            </AppText>
           </View>
+        )}
+      </View>
 
-          {rescheduledClasses.slice(0, 3).map(reschedule => (
-            <Card key={reschedule.id} style={styles.rescheduleCard}>
-              <View style={styles.rescheduleHeader}>
-                <Text style={styles.rescheduleDay}>{reschedule.new_day}</Text>
-                <Text style={styles.rescheduleTime}>
-                  {reschedule.new_start_time} - {reschedule.new_end_time}
-                </Text>
+      {/* Today's Classes Summary Row */}
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPress={() => onNavigateTab('TODAY')}
+        style={styles.summaryRow}
+      >
+        <View style={styles.summaryLeft}>
+          <View style={styles.summaryIconBox}>
+            <Calendar size={18} color={Colors.primary} strokeWidth={2} />
+          </View>
+          <View>
+            <AppText variant="caption" color={Colors.textSecondary}>
+              Today's Classes
+            </AppText>
+            <AppText variant="title">
+              {todayClasses.length} Scheduled
+            </AppText>
+          </View>
+        </View>
+        <AppText variant="label" color={Colors.primary}>
+          View timetable
+        </AppText>
+      </TouchableOpacity>
+
+      {/* Current Class */}
+      <AppText variant="label" color={Colors.textSecondary} style={styles.sectionLabel}>
+        Current Class
+      </AppText>
+      {currentClass ? (
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => onSelectSlot && onSelectSlot(currentClass)}
+          style={styles.currentCard}
+        >
+          <View style={styles.cardTopRow}>
+            <View style={styles.liveBadge}>
+              <AppText variant="caption" color={Colors.success} style={styles.liveBadgeText}>
+                Live Now
+              </AppText>
+            </View>
+            <AppText variant="caption" color={Colors.textSecondary}>
+              {currentClass.start_time} – {currentClass.end_time}
+            </AppText>
+          </View>
+          <AppText variant="title" style={styles.classTitle}>
+            {getSlotTitle(currentClass)}
+          </AppText>
+          <AppText variant="helper" color={Colors.textSecondary}>
+            {[currentClass.teacher_name, getSlotRoom(currentClass)]
+              .filter(Boolean)
+              .join(' • ') || 'Faculty & room details unavailable'}
+          </AppText>
+          <View style={styles.cardBottomRow}>
+            <View style={styles.typeBadge}>
+              <AppText variant="caption" color={Colors.primary} style={styles.typeBadgeText}>
+                {currentClass.session_type || 'Class'}
+              </AppText>
+            </View>
+            <View style={styles.detailsLink}>
+              <AppText variant="caption" color={Colors.primary} style={styles.detailsText}>
+                Details
+              </AppText>
+              <ChevronRight size={14} color={Colors.primary} strokeWidth={2} />
+            </View>
+          </View>
+        </TouchableOpacity>
+      ) : (
+        <AppCard style={styles.emptyCard}>
+          <AppText variant="helper" color={Colors.textSecondary}>
+            No class is currently in session.
+          </AppText>
+        </AppCard>
+      )}
+
+      {/* Next Upcoming Class */}
+      <AppText variant="label" color={Colors.textSecondary} style={styles.sectionLabel}>
+        Next Upcoming
+      </AppText>
+      {upcomingClass ? (
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => onSelectSlot && onSelectSlot(upcomingClass)}
+          style={styles.upcomingCard}
+        >
+          <View style={styles.upcomingBody}>
+            <View style={styles.upcomingTopRow}>
+              <View style={styles.upNextBadge}>
+                <AppText variant="caption" color={Colors.primary} style={styles.upNextText}>
+                  Up Next
+                </AppText>
               </View>
-              <Text style={styles.rescheduleSubject}>
-                {reschedule.original_slot?.subject?.name || 'Academic Class'}
-              </Text>
-              <Text style={styles.rescheduleReason}>
-                {reschedule.reason ? `Reason: ${reschedule.reason}` : 'Rescheduled by faculty/staff'}
-              </Text>
-              {reschedule.new_room && (
-                <Text style={styles.rescheduleRoom}>📍 Room: {reschedule.new_room}</Text>
-              )}
-            </Card>
-          ))}
-        </View>
-      )}
-
-      {/* Recent Notifications */}
-      {notifications.length > 0 && (
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Notifications</Text>
-            {dashboard?.notifications?.unread_count ? (
-              <Badge label={`${dashboard.notifications.unread_count} NEW`} type="DEFAULT" />
-            ) : null}
+              <AppText variant="caption" color={Colors.textSecondary}>
+                {upcomingClass.start_time} – {upcomingClass.end_time}
+              </AppText>
+            </View>
+            <AppText variant="title" style={styles.classTitle}>
+              {getSlotTitle(upcomingClass)}
+            </AppText>
+            <AppText variant="helper" color={Colors.textSecondary}>
+              {[upcomingClass.teacher_name, getSlotRoom(upcomingClass)]
+                .filter(Boolean)
+                .join(' • ')}
+            </AppText>
           </View>
-
-          {notifications.slice(0, 3).map(notif => (
-            <Card key={notif.id} style={[styles.notifCard, !notif.is_read && styles.unreadNotif]}>
-              <Text style={styles.notifTitle}>{notif.title}</Text>
-              <Text style={styles.notifMsg}>{notif.message}</Text>
-              <Text style={styles.notifDate}>
-                {new Date(notif.created_at).toLocaleDateString()}
-              </Text>
-            </Card>
-          ))}
-        </View>
+          <ChevronRight size={18} color={Colors.textMuted} strokeWidth={2} />
+        </TouchableOpacity>
+      ) : (
+        <AppCard style={styles.emptyCard}>
+          <AppText variant="helper" color={Colors.textSecondary}>
+            No more classes scheduled for today.
+          </AppText>
+        </AppCard>
       )}
 
-      {/* Quick Access Action Grid */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Quick Access</Text>
-        <View style={styles.quickGrid}>
-          <TouchableOpacity
-            style={styles.quickActionBtn}
-            onPress={() => onNavigateTab('TODAY')}
-          >
-            <Text style={styles.quickIcon}>📅</Text>
-            <Text style={styles.quickLabel}>Today's Schedule</Text>
-          </TouchableOpacity>
+      {/* Quick Access */}
+      <AppText variant="label" color={Colors.textSecondary} style={styles.sectionLabel}>
+        Quick Access
+      </AppText>
+      <View style={styles.quickGrid}>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => onNavigateTab('TODAY')}
+          style={styles.quickTile}
+        >
+          <View style={styles.quickIcon}>
+            <Clock size={20} color={Colors.primary} strokeWidth={2} />
+          </View>
+          <AppText variant="caption" color={Colors.textPrimary} style={styles.quickLabel}>
+            Today's{'\n'}Timetable
+          </AppText>
+        </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.quickActionBtn}
-            onPress={() => onNavigateTab('WEEKLY')}
-          >
-            <Text style={styles.quickIcon}>🗓️</Text>
-            <Text style={styles.quickLabel}>Weekly Timetable</Text>
-          </TouchableOpacity>
-        </View>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => onNavigateTab('WEEKLY')}
+          style={styles.quickTile}
+        >
+          <View style={styles.quickIcon}>
+            <Calendar size={20} color={Colors.primary} strokeWidth={2} />
+          </View>
+          <AppText variant="caption" color={Colors.textPrimary} style={styles.quickLabel}>
+            Weekly{'\n'}Timetable
+          </AppText>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => onNavigateTab('EXAMS')}
+          style={styles.quickTile}
+        >
+          <View style={styles.quickIcon}>
+            <FileText size={20} color={Colors.primary} strokeWidth={2} />
+          </View>
+          <AppText variant="caption" color={Colors.textPrimary} style={styles.quickLabel}>
+            Exams &{'\n'}Results
+          </AppText>
+        </TouchableOpacity>
       </View>
     </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
+  container: { flex: 1, backgroundColor: Colors.background },
+  content: {
+    paddingHorizontal: Spacing.screenHorizontal,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.xxxl,
   },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  centerContainer: {
+  center: {
     flex: 1,
-    backgroundColor: COLORS.background,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 24,
+    padding: Spacing.screenHorizontal,
+    backgroundColor: Colors.background,
   },
-  loadingText: {
-    color: COLORS.textSecondary,
-    marginTop: 12,
-    fontSize: 14,
-  },
+  stateCard: { width: '100%', alignItems: 'center', padding: Spacing.xl },
+  stateTitle: { marginBottom: Spacing.xs },
+  stateBody: { textAlign: 'center', marginBottom: Spacing.lg },
+  retryBtn: { minWidth: 140 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 20,
-    marginTop: 8,
+    marginBottom: Spacing.xl,
   },
-  welcomeGreeting: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: COLORS.primaryLight,
-    letterSpacing: 1.5,
-  },
-  userName: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: COLORS.textPrimary,
-  },
-  divisionBadge: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    fontWeight: '500',
-    marginTop: 2,
-  },
-  headerActions: {
+  headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: Spacing.md,
+    flex: 1,
   },
-  bellButton: {
+  avatar: {
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: COLORS.cardBg,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.cardBorder,
-    position: 'relative',
+    borderWidth: Sizes.borderWidth,
+    borderColor: Colors.border,
   },
-  bellIcon: {
-    fontSize: 20,
+  avatarText: { fontWeight: '700' },
+  headerMeta: { flex: 1 },
+  iconBtn: {
+    width: Sizes.touchTarget,
+    height: Sizes.touchTarget,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.surface,
+    borderWidth: Sizes.borderWidth,
+    borderColor: Colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  unreadBadgeDot: {
+  unreadDot: {
     position: 'absolute',
-    top: -2,
-    right: -2,
-    backgroundColor: COLORS.danger,
-    borderRadius: 10,
-    minWidth: 18,
-    height: 18,
+    top: 10,
+    right: 11,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: Colors.error,
+  },
+  academicCard: {
+    backgroundColor: Colors.primarySoft,
+    borderRadius: Radius.lg,
+    borderWidth: Sizes.borderWidth,
+    borderColor: '#DDE2FA',
+    padding: Spacing.lg,
+    marginBottom: Spacing.lg,
+  },
+  academicLabel: { marginBottom: Spacing.xs },
+  academicTitle: { marginBottom: Spacing.sm },
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  infoPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    backgroundColor: Colors.surface,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs + 1,
+    borderRadius: Radius.sm,
+    borderWidth: Sizes.borderWidth,
+    borderColor: Colors.border,
+  },
+  infoPillText: { fontWeight: '600' },
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    borderWidth: Sizes.borderWidth,
+    borderColor: Colors.border,
+    padding: Spacing.lg,
+    marginBottom: Spacing.xl,
+  },
+  summaryLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  summaryIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
-    borderWidth: 2,
-    borderColor: COLORS.background,
   },
-  unreadBadgeText: {
-    color: '#FFF',
-    fontSize: 10,
-    fontWeight: '800',
+  sectionLabel: { marginBottom: Spacing.sm },
+  currentCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    borderWidth: Sizes.borderWidth,
+    borderColor: Colors.primary,
+    padding: Spacing.lg,
+    marginBottom: Spacing.xl,
   },
-  avatarButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: COLORS.primaryLight,
-  },
-  avatarText: {
-    color: '#FFF',
-    fontSize: 20,
-    fontWeight: '700',
-  },
-  errorBanner: {
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.3)',
-    borderRadius: 12,
-    padding: 12,
+  cardTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 16,
+    marginBottom: Spacing.sm,
   },
-  errorText: {
-    color: '#F87171',
-    fontSize: 13,
+  liveBadge: {
+    backgroundColor: Colors.successSoft,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: 3,
+    borderRadius: Radius.pill,
+  },
+  liveBadgeText: { fontWeight: '700' },
+  classTitle: { marginBottom: 4 },
+  cardBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: Spacing.md,
+  },
+  typeBadge: {
+    backgroundColor: Colors.primarySoft,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: 3,
+    borderRadius: Radius.sm,
+  },
+  typeBadgeText: { fontWeight: '600' },
+  detailsLink: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  detailsText: { fontWeight: '600' },
+  upcomingCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    borderWidth: Sizes.borderWidth,
+    borderColor: Colors.border,
+    padding: Spacing.lg,
+    marginBottom: Spacing.xl,
+  },
+  upcomingBody: { flex: 1 },
+  upcomingTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
+  upNextBadge: {
+    backgroundColor: Colors.primarySoft,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: Radius.sm,
+  },
+  upNextText: { fontWeight: '600' },
+  emptyCard: { marginBottom: Spacing.xl, paddingVertical: Spacing.lg },
+  quickGrid: { flexDirection: 'row', gap: Spacing.md },
+  quickTile: {
     flex: 1,
-    marginRight: 8,
-  },
-  pendingProfileCard: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
-    borderLeftWidth: 4,
-    borderLeftColor: COLORS.warning,
-    marginBottom: 16,
-    padding: 16,
-  },
-  pendingProfileHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  pendingProfileIcon: {
-    fontSize: 24,
-  },
-  pendingProfileTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  pendingProfileDesc: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-    lineHeight: 18,
-    marginTop: 4,
-  },
-  refreshStatusBtn: {
-    alignSelf: 'flex-end',
-    backgroundColor: '#FEF3C7',
-    borderWidth: 1,
-    borderColor: COLORS.warning,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    marginTop: 12,
-  },
-  refreshStatusBtnText: {
-    color: '#B45309',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  retryBtn: {
-    backgroundColor: COLORS.danger,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
-  },
-  retryBtnText: {
-    color: '#FFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  metricsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 20,
-  },
-  metricCard: {
-    flex: 1,
-    marginHorizontal: 4,
     alignItems: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 6,
-  },
-  metricNumber: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: COLORS.primaryLight,
-  },
-  metricLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: COLORS.textSecondary,
-    marginTop: 4,
-    textAlign: 'center',
-  },
-  section: {
-    marginBottom: 24,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  seeAllText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: COLORS.primaryLight,
-  },
-  emptyCard: {
-    alignItems: 'center',
-    paddingVertical: 24,
-  },
-  emptyIcon: {
-    fontSize: 32,
-    marginBottom: 8,
-  },
-  emptyTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  emptySubtitle: {
-    color: COLORS.textMuted,
-    fontSize: 12,
-    textAlign: 'center',
-    marginTop: 4,
-    paddingHorizontal: 16,
-  },
-  rescheduleCard: {
-    marginBottom: 10,
-    borderLeftWidth: 4,
-    borderLeftColor: COLORS.warning,
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FEF3C7',
-  },
-  rescheduleHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  rescheduleDay: {
-    color: COLORS.accent,
-    fontWeight: '700',
-    fontSize: 12,
-  },
-  rescheduleTime: {
-    color: COLORS.textPrimary,
-    fontWeight: '600',
-    fontSize: 12,
-  },
-  rescheduleSubject: {
-    color: COLORS.textPrimary,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  rescheduleReason: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    marginTop: 4,
-  },
-  rescheduleRoom: {
-    color: COLORS.primaryLight,
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 4,
-  },
-  notifCard: {
-    marginBottom: 8,
-  },
-  unreadNotif: {
-    borderColor: '#C7D2FE',
-    backgroundColor: '#EEF2FF',
-  },
-  notifTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  notifMsg: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    marginTop: 2,
-    lineHeight: 18,
-  },
-  notifDate: {
-    fontSize: 11,
-    color: COLORS.textMuted,
-    marginTop: 6,
-  },
-  quickGrid: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 8,
-  },
-  quickActionBtn: {
-    flex: 1,
-    marginHorizontal: 4,
-    backgroundColor: COLORS.cardBg,
-    borderRadius: 14,
-    padding: 16,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.cardBorder,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    borderWidth: Sizes.borderWidth,
+    borderColor: Colors.border,
+    paddingVertical: Spacing.lg,
+    paddingHorizontal: Spacing.sm,
   },
   quickIcon: {
-    fontSize: 24,
-    marginBottom: 6,
+    width: 40,
+    height: 40,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.sm,
   },
-  quickLabel: {
-    color: COLORS.textPrimary,
-    fontSize: 13,
-    fontWeight: '600',
-  },
+  quickLabel: { textAlign: 'center', fontWeight: '600' },
 });

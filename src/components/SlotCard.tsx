@@ -1,5 +1,7 @@
+import { MapPin, UserRound } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Colors } from '../theme/tokens';
 import { TimetableSlotInfo } from '../types';
 import { COLORS } from '../utils/constants';
 import { Badge, Card } from './UIComponents';
@@ -56,14 +58,14 @@ export const SlotCard: React.FC<SlotCardProps> = ({
 
       <View style={styles.footerRow}>
         <View style={styles.metaItem}>
-          <Text style={styles.metaIcon}>👤</Text>
+          <UserRound size={14} color={Colors.textSecondary} strokeWidth={2} style={{ marginRight: 4 }} />
           <Text style={styles.metaLabel} numberOfLines={1}>
             {slot.teacher_name || 'Assigned Faculty'}
           </Text>
         </View>
 
         <View style={styles.metaItem}>
-          <Text style={styles.metaIcon}>📍</Text>
+          <MapPin size={14} color={Colors.textSecondary} strokeWidth={2} style={{ marginRight: 4 }} />
           <Text style={styles.metaLabel} numberOfLines={1}>
             {location}
           </Text>

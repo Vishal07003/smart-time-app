@@ -11,7 +11,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { COLORS } from '../utils/constants';
-import { Inbox } from 'lucide-react-native';
+import { AlertTriangle, CheckCircle2, Inbox, Info } from 'lucide-react-native';
 import { BackButton } from './BackButton';
 
 // ==========================================
@@ -295,7 +295,7 @@ interface ErrorStateProps {
 export const ErrorState: React.FC<ErrorStateProps> = ({ message, onRetry }) => {
   return (
     <Card style={styles.errorCard}>
-      <Text style={styles.errorIcon}>⚠️</Text>
+      <AlertTriangle size={28} color={COLORS.danger} strokeWidth={2} style={{ marginBottom: 8 }} />
       <Text style={styles.errorCardTitle}>Something went wrong</Text>
       <Text style={styles.errorCardMessage}>{message}</Text>
       {onRetry && (
@@ -386,12 +386,15 @@ export const AlertModal: React.FC<AlertModalProps> = ({
 }) => {
   if (!visible) return null;
 
-  const icon = type === 'success' ? '✅' : type === 'error' ? '⚠️' : 'ℹ️';
+  const IconComponent = type === 'success' ? CheckCircle2 : type === 'error' ? AlertTriangle : Info;
+  const iconColor = type === 'success' ? COLORS.success : type === 'error' ? COLORS.danger : COLORS.primary;
 
   return (
     <View style={modalStyles.overlay}>
       <View style={modalStyles.container}>
-        <Text style={modalStyles.icon}>{icon}</Text>
+        <View style={{ marginBottom: 12 }}>
+          <IconComponent size={32} color={iconColor} strokeWidth={2} />
+        </View>
         <Text style={modalStyles.title}>{title}</Text>
         <Text style={modalStyles.message}>{message}</Text>
         <TouchableOpacity
