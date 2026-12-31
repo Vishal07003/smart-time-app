@@ -58,7 +58,8 @@ const isExcludedEndpoint = (endpoint: string): boolean => {
 
 export async function getBaseUrl(): Promise<string> {
   const customUrl = await storage.getApiBaseUrl();
-  return customUrl || API_CONFIG.DEFAULT_BASE_URL;
+  const raw = (customUrl || API_CONFIG.DEFAULT_BASE_URL).trim();
+  return raw.replace(/\/+$/, '');
 }
 
 export async function apiClient<T = any>(
@@ -150,9 +151,13 @@ export async function apiClient<T = any>(
             }
           } catch (err: any) {
             processQueue(err, null);
-            await storage.clearAuth();
-            if (sessionExpiredHandler) {
-              sessionExpiredHandler();
+            // Only clear authentication when the server actually rejected the refresh token.
+            // A temporary network failure during refresh must NOT log the user out.
+            if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+              await storage.clearAuth();
+              if (sessionExpiredHandler) {
+                sessionExpiredHandler();
+              }
             }
             throw err;
           } finally {
