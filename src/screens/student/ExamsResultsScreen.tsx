@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 import { Award, Calendar, Clock, Download, FileText } from 'lucide-react-native';
 import { LoadingState } from '../../components/UIComponents';
+import { ExamDetailScreen } from './ExamDetailScreen';
+import { MarksheetScreen } from './MarksheetScreen';
 import { timetableService } from '../../services/timetableService';
 import {
   ExaminationInfo,
@@ -27,6 +29,12 @@ export const ExamsResultsScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [downloadingExamId, setDownloadingExamId] = useState<string | null>(null);
+  const [selectedExamDetail, setSelectedExamDetail] = useState<{
+    schedule: ExamScheduleInfo;
+    examinationName: string;
+    semesterLabel: string;
+  } | null>(null);
+  const [selectedMarksheet, setSelectedMarksheet] = useState<PublishedExamResult | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -98,6 +106,26 @@ export const ExamsResultsScreen: React.FC = () => {
     return <LoadingState message="Loading academic records..." />;
   }
 
+  if (selectedExamDetail) {
+    return (
+      <ExamDetailScreen
+        schedule={selectedExamDetail.schedule}
+        examinationName={selectedExamDetail.examinationName}
+        semesterLabel={selectedExamDetail.semesterLabel}
+        onBack={() => setSelectedExamDetail(null)}
+      />
+    );
+  }
+
+  if (selectedMarksheet) {
+    return (
+      <MarksheetScreen
+        result={selectedMarksheet}
+        onBack={() => setSelectedMarksheet(null)}
+      />
+    );
+  }
+
   return (
     <View style={styles.container}>
       <View style={styles.segmentRow}>
@@ -148,7 +176,18 @@ export const ExamsResultsScreen: React.FC = () => {
                   Sem {exam.semester_number} • {exam.academic_year} ({exam.start_date} to {exam.end_date})
                 </Text>
                 {(schedulesByExam[exam.id] || []).map(sc => (
-                  <View key={sc.id} style={styles.scheduleRow}>
+                  <TouchableOpacity
+                    key={sc.id}
+                    activeOpacity={0.75}
+                    onPress={() =>
+                      setSelectedExamDetail({
+                        schedule: sc,
+                        examinationName: exam.name,
+                        semesterLabel: `Sem ${exam.semester_number}`,
+                      })
+                    }
+                    style={styles.scheduleRow}
+                  >
                     <View style={{ flex: 1 }}>
                       <Text style={styles.subjectText}>
                         {sc.subject_code} — {sc.subject_name}
@@ -163,7 +202,7 @@ export const ExamsResultsScreen: React.FC = () => {
                         {sc.start_time.slice(0, 5)}–{sc.end_time.slice(0, 5)}
                       </Text>
                     </View>
-                  </View>
+                  </TouchableOpacity>
                 ))}
               </View>
             ))
@@ -176,7 +215,12 @@ export const ExamsResultsScreen: React.FC = () => {
           </View>
         ) : (
           results.map(res => (
-            <View key={res.examination_id} style={styles.card}>
+            <TouchableOpacity
+              key={res.examination_id}
+              activeOpacity={0.8}
+              onPress={() => setSelectedMarksheet(res)}
+              style={styles.card}
+            >
               <View style={styles.cardHeader}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.cardTitle}>{res.examination_name}</Text>
@@ -223,7 +267,7 @@ export const ExamsResultsScreen: React.FC = () => {
                   {downloadingExamId === res.examination_id ? 'Downloading...' : 'Download Marksheet PDF'}
                 </Text>
               </TouchableOpacity>
-            </View>
+            </TouchableOpacity>
           ))
         )}
       </ScrollView>
