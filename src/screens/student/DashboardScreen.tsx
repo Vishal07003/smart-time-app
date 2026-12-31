@@ -283,7 +283,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             </AppText>
           </View>
         </View>
-        <AppText variant="label" color={Colors.primary}>
+        <AppText variant="label" color={Colors.primary} numberOfLines={1} style={styles.viewTimetableText}>
           View timetable
         </AppText>
       </TouchableOpacity>
@@ -521,7 +521,16 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     marginBottom: Spacing.xl,
   },
-  summaryLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  summaryLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    flex: 1,
+    marginRight: Spacing.sm,
+  },
+  viewTimetableText: {
+    flexShrink: 0,
+  },
   summaryIconBox: {
     width: 40,
     height: 40,
