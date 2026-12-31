@@ -8,6 +8,10 @@ import { TeacherProfileScreen } from '../screens/teacher/TeacherProfileScreen';
 import { TeacherLeaveScreen } from '../screens/teacher/TeacherLeaveScreen';
 import { TeacherAssignmentsScreen } from '../screens/teacher/TeacherAssignmentsScreen';
 import { NotificationsScreen } from '../screens/student/NotificationsScreen';
+import {
+  FCMNotificationPayload,
+  notificationService,
+} from '../services/notificationService';
 import { COLORS, SPACING } from '../utils/constants';
 
 type TeacherTab = 'DASHBOARD' | 'TIMETABLE' | 'PROFILE';
@@ -17,6 +21,32 @@ export const TeacherNavigator: React.FC = () => {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<TeacherTab>('DASHBOARD');
   const [subScreen, setSubScreen] = useState<TeacherSubScreen>('NONE');
+
+  useEffect(() => {
+    const handleNotificationTap = (payload: FCMNotificationPayload) => {
+      const type = String(payload?.notificationType || payload?.data?.notification_type || '').toUpperCase();
+      if (
+        type.includes('TIMETABLE') ||
+        type.includes('RESCHEDULE') ||
+        type.includes('SUBSTITUT') ||
+        type.includes('ROOM')
+      ) {
+        setSubScreen('NONE');
+        setTab('TIMETABLE');
+      } else {
+        setSubScreen('NOTIFICATIONS');
+      }
+    };
+
+    notificationService.getInitialNotification().then(initial => {
+      if (initial) handleNotificationTap(initial);
+    });
+
+    const unsubscribeOpened = notificationService.onNotificationOpened(handleNotificationTap);
+    return () => {
+      unsubscribeOpened();
+    };
+  }, []);
 
   useEffect(() => {
     if (subScreen === 'NONE') return;
