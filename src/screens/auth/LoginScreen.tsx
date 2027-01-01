@@ -7,10 +7,10 @@ import {
   StatusBar,
   StyleSheet,
   TouchableOpacity,
-  TouchableWithoutFeedback,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ForgotPasswordModal } from './ForgotPasswordModal';
 import { AuthHeader } from '../../components/AuthHeader';
 import { AppButton, AppCard, AppText, AppTextInput } from '../../components/DesignSystem';
 import { showError } from '../../components/Toast';
@@ -35,6 +35,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [passwordError, setPasswordError] = useState('');
 
   const [showVerifyPrompt, setShowVerifyPrompt] = useState(false);
+  const [showForgotModal, setShowForgotModal] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
 
   const handleLogin = async () => {
     if (loading) return;
@@ -134,6 +136,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 accessibilityLabel="Password"
               />
 
+              <TouchableOpacity
+                onPress={() => {
+                  setForgotEmail(identifier.includes('@') ? identifier.trim() : '');
+                  setShowForgotModal(true);
+                }}
+                activeOpacity={0.75}
+                style={styles.forgotLink}
+              >
+                <AppText variant="caption" color={Colors.primary} style={styles.linkText}>
+                  Forgot Password?
+                </AppText>
+              </TouchableOpacity>
+
               <AppButton
                 label="Login"
                 onPress={handleLogin}
@@ -157,6 +172,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             </AppText>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <ForgotPasswordModal
+        visible={showForgotModal}
+        initialEmail={forgotEmail}
+        onClose={() => setShowForgotModal(false)}
+      />
 
       <ConfirmationModal
         visible={showVerifyPrompt}
@@ -212,5 +233,33 @@ const styles = StyleSheet.create({
   footerBrand: {
     textAlign: 'center',
     marginTop: Spacing.md,
+  },
+  forgotLink: {
+    alignSelf: 'flex-end',
+    marginBottom: Spacing.md,
+    marginTop: -Spacing.sm,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.screenHorizontal,
+  },
+  modalCard: {
+    padding: Spacing.xl,
+  },
+  modalTitle: {
+    marginBottom: Spacing.xs,
+  },
+  modalSubtitle: {
+    marginBottom: Spacing.lg,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginTop: Spacing.xs,
+  },
+  modalBtn: {
+    flex: 1,
   },
 });
