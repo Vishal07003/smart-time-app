@@ -243,6 +243,42 @@ export const authApi = {
   },
 
   /**
+   * Verify 6-digit password reset OTP and obtain transient single-use reset_token
+   */
+  async verifyPasswordResetOtp(
+    email: string,
+    otp: string
+  ): Promise<BaseApiResponse & { reset_token?: string }> {
+    return apiClient<BaseApiResponse & { reset_token?: string }>(
+      '/api/v1/auth/verify-password-reset-otp/',
+      {
+        method: 'POST',
+        requiresAuth: false,
+        body: JSON.stringify({ email, otp }),
+      }
+    );
+  },
+
+  /**
+   * Complete password reset using verified single-use reset_token
+   */
+  async resetPasswordWithToken(
+    resetToken: string,
+    newPassword: string,
+    confirmPassword: string
+  ): Promise<BaseApiResponse> {
+    return apiClient<BaseApiResponse>('/api/v1/auth/reset-password/', {
+      method: 'POST',
+      requiresAuth: false,
+      body: JSON.stringify({
+        reset_token: resetToken,
+        new_password: newPassword,
+        confirm_password: confirmPassword,
+      }),
+    });
+  },
+
+  /**
    * Logout user and invalidate refresh token
    */
   async logout(): Promise<void> {
