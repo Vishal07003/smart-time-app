@@ -57,6 +57,11 @@ const isExcludedEndpoint = (endpoint: string): boolean => {
 };
 
 export async function getBaseUrl(): Promise<string> {
+  if (__DEV__) {
+    // Temporary USB diagnostic override for `adb reverse tcp:8000 tcp:8000`.
+    // Release builds continue using API_CONFIG.DEFAULT_BASE_URL / stored URL.
+    return 'http://127.0.0.1:8000';
+  }
   const customUrl = await storage.getApiBaseUrl();
   const raw = (customUrl || API_CONFIG.DEFAULT_BASE_URL).trim();
   return raw.replace(/\/+$/, '');
@@ -91,7 +96,13 @@ export async function apiClient<T = any>(
   };
 
   try {
+    if (__DEV__) {
+      console.log(`[API] -> ${config.method || 'GET'} ${url}`);
+    }
     let response = await fetch(url, config);
+    if (__DEV__) {
+      console.log(`[API] <- ${config.method || 'GET'} ${url} (${response.status})`);
+    }
 
     // Handle token refresh on 401 Unauthorized
     // Never refresh if:
@@ -234,6 +245,9 @@ export async function apiClient<T = any>(
   } catch (err: any) {
     if (err instanceof ApiError) {
       throw err;
+    }
+    if (__DEV__) {
+      console.warn(`[API] Network error for ${config.method || 'GET'} ${url}:`, err?.message || err);
     }
     throw new ApiError(0, err.message || 'Network request failed. Please check connection.', err);
   }
