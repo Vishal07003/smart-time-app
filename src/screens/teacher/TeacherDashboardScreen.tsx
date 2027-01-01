@@ -8,12 +8,12 @@ import {
   View,
 } from 'react-native';
 import { Bell, Clock, MapPin, User as UserIcon } from 'lucide-react-native';
+import { DashboardSkeleton } from '../../components/Skeleton';
 import {
   Badge,
   Card,
   EmptyState,
   ErrorState,
-  LoadingState,
   SectionHeader,
 } from '../../components/UIComponents';
 import {
@@ -66,7 +66,7 @@ export const TeacherDashboardScreen: React.FC<TeacherDashboardScreenProps> = ({
   }, [loadData]);
 
   if (loading && !refreshing) {
-    return <LoadingState message="Loading dashboard..." />;
+    return <DashboardSkeleton />;
   }
 
   if (error && !data) {
