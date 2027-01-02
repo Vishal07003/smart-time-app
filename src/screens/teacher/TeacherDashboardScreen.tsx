@@ -27,6 +27,7 @@ import { COLORS, RADII, SPACING } from '../../utils/constants';
 interface TeacherDashboardScreenProps {
   onOpenProfile?: () => void;
   onOpenNotifications?: () => void;
+  onMarkAttendance?: (slotId: string) => void;
 }
 
 function getGreeting(): string {
@@ -39,6 +40,7 @@ function getGreeting(): string {
 export const TeacherDashboardScreen: React.FC<TeacherDashboardScreenProps> = ({
   onOpenProfile,
   onOpenNotifications,
+  onMarkAttendance,
 }) => {
   const { user } = useAuth();
   const [data, setData] = useState<TeacherDashboardResponse | null>(null);
@@ -143,6 +145,23 @@ export const TeacherDashboardScreen: React.FC<TeacherDashboardScreenProps> = ({
             <>
               <SectionHeader title="Next / Current Lecture" />
               <Card style={styles.highlightCard}>
+                {onMarkAttendance && nextClass.id ? (
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => onMarkAttendance(nextClass.id)}
+                    style={{
+                      marginBottom: 10,
+                      backgroundColor: COLORS.primary,
+                      borderRadius: RADII.md,
+                      paddingVertical: 10,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>
+                      Mark Attendance
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
                 <View style={styles.highlightTop}>
                   <View style={styles.timeRow}>
                     <Clock size={14} color={COLORS.primary} />
