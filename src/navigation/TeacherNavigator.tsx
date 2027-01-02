@@ -7,6 +7,7 @@ import { TeacherTimetableScreen } from '../screens/teacher/TeacherTimetableScree
 import { TeacherProfileScreen } from '../screens/teacher/TeacherProfileScreen';
 import { TeacherLeaveScreen } from '../screens/teacher/TeacherLeaveScreen';
 import { TeacherAssignmentsScreen } from '../screens/teacher/TeacherAssignmentsScreen';
+import { TeacherAttendanceScreen } from '../screens/teacher/TeacherAttendanceScreen';
 import { NotificationsScreen } from '../screens/student/NotificationsScreen';
 import {
   FCMNotificationPayload,
@@ -15,12 +16,13 @@ import {
 import { COLORS, SPACING } from '../utils/constants';
 
 type TeacherTab = 'DASHBOARD' | 'TIMETABLE' | 'PROFILE';
-type TeacherSubScreen = 'NONE' | 'NOTIFICATIONS' | 'LEAVES' | 'ASSIGNMENTS';
+type TeacherSubScreen = 'NONE' | 'NOTIFICATIONS' | 'LEAVES' | 'ASSIGNMENTS' | 'ATTENDANCE';
 
 export const TeacherNavigator: React.FC = () => {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<TeacherTab>('DASHBOARD');
   const [subScreen, setSubScreen] = useState<TeacherSubScreen>('NONE');
+  const [attendanceSlotId, setAttendanceSlotId] = useState<string | null>(null);
 
   useEffect(() => {
     const handleNotificationTap = (payload: FCMNotificationPayload) => {
@@ -65,6 +67,14 @@ export const TeacherNavigator: React.FC = () => {
           <NotificationsScreen onBack={() => setSubScreen('NONE')} />
         ) : subScreen === 'LEAVES' ? (
           <TeacherLeaveScreen onBack={() => setSubScreen('NONE')} />
+        ) : subScreen === 'ATTENDANCE' && attendanceSlotId ? (
+          <TeacherAttendanceScreen
+            slotId={attendanceSlotId}
+            onBack={() => {
+              setAttendanceSlotId(null);
+              setSubScreen('NONE');
+            }}
+          />
         ) : (
           <TeacherAssignmentsScreen onBack={() => setSubScreen('NONE')} />
         )}
@@ -80,6 +90,10 @@ export const TeacherNavigator: React.FC = () => {
           <TeacherDashboardScreen
             onOpenProfile={() => setTab('PROFILE')}
             onOpenNotifications={() => setSubScreen('NOTIFICATIONS')}
+            onMarkAttendance={slotId => {
+              setAttendanceSlotId(slotId);
+              setSubScreen('ATTENDANCE');
+            }}
           />
         ) : tab === 'TIMETABLE' ? (
           <TeacherTimetableScreen />
