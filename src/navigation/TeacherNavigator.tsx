@@ -7,6 +7,7 @@ import { TeacherTimetableScreen } from '../screens/teacher/TeacherTimetableScree
 import { TeacherProfileScreen } from '../screens/teacher/TeacherProfileScreen';
 import { TeacherLeaveScreen } from '../screens/teacher/TeacherLeaveScreen';
 import { TeacherAssignmentsScreen } from '../screens/teacher/TeacherAssignmentsScreen';
+import { TeacherAttendanceHistoryScreen } from '../screens/teacher/TeacherAttendanceHistoryScreen';
 import { TeacherAttendanceScreen } from '../screens/teacher/TeacherAttendanceScreen';
 import { NotificationsScreen } from '../screens/student/NotificationsScreen';
 import {
@@ -16,7 +17,7 @@ import {
 import { COLORS, SPACING } from '../utils/constants';
 
 type TeacherTab = 'DASHBOARD' | 'TIMETABLE' | 'PROFILE';
-type TeacherSubScreen = 'NONE' | 'NOTIFICATIONS' | 'LEAVES' | 'ASSIGNMENTS' | 'ATTENDANCE';
+type TeacherSubScreen = 'NONE' | 'NOTIFICATIONS' | 'LEAVES' | 'ASSIGNMENTS' | 'ATTENDANCE' | 'ATTENDANCE_HISTORY';
 
 export const TeacherNavigator: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -75,6 +76,8 @@ export const TeacherNavigator: React.FC = () => {
               setSubScreen('NONE');
             }}
           />
+        ) : subScreen === 'ATTENDANCE_HISTORY' ? (
+          <TeacherAttendanceHistoryScreen onBack={() => setSubScreen('NONE')} />
         ) : (
           <TeacherAssignmentsScreen onBack={() => setSubScreen('NONE')} />
         )}
